@@ -31,6 +31,7 @@ import {
   fetchPeakWindow,
   importVideoFromUrl,
   stashClipsForEditor,
+  UploadCancelledError,
   uploadVideoToCloudinary,
   type ExportRatio,
   type PeakWindow,
@@ -117,6 +118,13 @@ function toRow(upload: VideoUpload): RowItem {
     clipTitle: upload.latestClipTitle,
     viralScore: upload.latestViralScore,
   };
+}
+
+/** Drop cancelled/failed leftovers that should never appear in Recent uploads. */
+function isDisplayableUpload(upload: VideoUpload): boolean {
+  if (upload.status === "failed") return false;
+  if (upload.status === "uploading" && !upload.secureUrl) return false;
+  return true;
 }
 
 function LetterboxPlayer({
@@ -252,8 +260,21 @@ export function UploadPage() {
         }));
       if (warm) {
         void loadDashboardBundle({ force: true }).then((fresh) => {
-          const rows = fresh.uploads.map(toRow);
-          setRows(rows);
+          const rows = fresh.uploads.filter(isDisplayableUpload).map(toRow);
+          setRows((prev) => {
+            // Keep in-progress local upload/clip rows while server syncs.
+            const locals = prev.filter(
+              (r) =>
+                r.id.startsWith("local-") ||
+                r.status === "Uploading" ||
+                r.status === "Processing",
+            );
+            const localIds = new Set(locals.map((r) => r.id));
+            return [
+              ...locals,
+              ...rows.filter((r) => !localIds.has(r.id)),
+            ];
+          });
           setResultClips((prev) => {
             if (prev.length) return prev;
             const firstUpload = rows[0]?.id;
@@ -262,8 +283,17 @@ export function UploadPage() {
           });
         });
       }
-      const nextRows = bundle.uploads.map(toRow);
-      setRows(nextRows);
+      const nextRows = bundle.uploads.filter(isDisplayableUpload).map(toRow);
+      setRows((prev) => {
+        const locals = prev.filter(
+          (r) =>
+            r.id.startsWith("local-") ||
+            r.status === "Uploading" ||
+            r.status === "Processing",
+        );
+        const localIds = new Set(locals.map((r) => r.id));
+        return [...locals, ...nextRows.filter((r) => !localIds.has(r.id))];
+      });
       setError(null);
 
       setSelectedId((prev) => {
@@ -324,6 +354,53 @@ export function UploadPage() {
     void loadPeakEditor(readyTarget.id);
   }, [mode, readyTarget?.id, loadPeakEditor]);
 
+  const uploadAbortRef = useRef<Map<string, AbortController>>(new Map());
+
+  const runAutoAiClipping = useCallback(
+    async (uploadId: string) => {
+      setSelectedId(uploadId);
+      setClipping(true);
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === uploadId ? { ...r, status: "Processing" as const } : r,
+        ),
+      );
+      try {
+        const { clips } = await createViralClips(uploadId);
+        invalidateDashboardCache();
+        setRows((prev) =>
+          prev.map((r) =>
+            r.id === uploadId
+              ? {
+                  ...r,
+                  status: "Ready",
+                  clipUrl: clips[0]?.clipUrl,
+                  clipTitle: clips[0]?.title,
+                  viralScore: clips[0]?.viralScore,
+                }
+              : r,
+          ),
+        );
+        revealClips(clips);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "AI clipping failed. Try again.",
+        );
+        setRows((prev) =>
+          prev.map((r) =>
+            r.id === uploadId ? { ...r, status: "Ready" as const } : r,
+          ),
+        );
+      } finally {
+        setClipping(false);
+        void refresh();
+      }
+    },
+    [refresh, revealClips],
+  );
+
   const uploadFiles = useCallback(
     async (list: FileList | null) => {
       if (!list?.length) return;
@@ -343,7 +420,10 @@ export function UploadPage() {
       setPasteLinkHint(null);
 
       for (const file of videos) {
-        const tempId = `local-${file.name}-${file.lastModified}`;
+        const tempId = `local-${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`;
+        const controller = new AbortController();
+        uploadAbortRef.current.set(tempId, controller);
+
         setRows((prev) => [
           {
             id: tempId,
@@ -356,29 +436,34 @@ export function UploadPage() {
         ]);
 
         try {
-          const uploaded = await uploadVideoToCloudinary(file, (pct) => {
-            setRows((prev) =>
-              prev.map((r) =>
-                r.id === tempId
-                  ? { ...r, progress: pct, status: "Uploading" as const }
-                  : r,
-              ),
-            );
+          const uploaded = await uploadVideoToCloudinary(file, {
+            signal: controller.signal,
+            onProgress: (pct) => {
+              setRows((prev) =>
+                prev.map((r) =>
+                  r.id === tempId
+                    ? { ...r, progress: pct, status: "Uploading" as const }
+                    : r,
+                ),
+              );
+            },
           });
+          uploadAbortRef.current.delete(tempId);
           invalidateDashboardCache();
           setRows((prev) => [
             toRow(uploaded),
             ...prev.filter((r) => r.id !== tempId && r.id !== uploaded.id),
           ]);
           setSelectedId(uploaded.id);
+          // Clip immediately — only viral clips are kept in Cloudflare.
+          await runAutoAiClipping(uploaded.id);
         } catch (err) {
-          setRows((prev) =>
-            prev.map((r) =>
-              r.id === tempId
-                ? { ...r, status: "Failed" as const, progress: undefined }
-                : r,
-            ),
-          );
+          uploadAbortRef.current.delete(tempId);
+          // Cancel or failure — remove the row entirely (nothing kept in storage).
+          setRows((prev) => prev.filter((r) => r.id !== tempId));
+          if (err instanceof UploadCancelledError) {
+            continue;
+          }
           setError(
             err instanceof Error ? err.message : "Upload failed. Try again.",
           );
@@ -388,13 +473,19 @@ export function UploadPage() {
       setBusy(false);
       void refresh();
     },
-    [refresh],
+    [refresh, runAutoAiClipping],
   );
 
   const openPicker = () => inputRef.current?.click();
   const openUploadPanel = () => {
     setPasteLinkHint(null);
     setUploadPanelOpen(true);
+  };
+  /** Browse files: stay on upload + open intake panel and OS file picker. */
+  const openBrowse = () => {
+    setPasteLinkHint(null);
+    setUploadPanelOpen(true);
+    window.setTimeout(() => inputRef.current?.click(), 0);
   };
   const closeUploadPanel = () => {
     setUploadPanelOpen(false);
@@ -410,15 +501,17 @@ export function UploadPage() {
         }
         setError(null);
         setPasteLinkHint(
-          "Importing from YouTube… downloading, then uploading. Large videos can take several minutes — keep this tab open.",
+          "Importing… finding viral moments and keeping only those clips in storage.",
         );
         setBusy(true);
         const { upload } = await importVideoFromUrl(parsed.toString());
         invalidateDashboardCache();
-        setPasteLinkHint(`Imported “${upload.name}”. Ready to clip.`);
         setUploadPanelOpen(false);
         await refresh(true);
         setSelectedId(upload.id);
+        setPasteLinkHint(`Imported “${upload.name}”. Finding viral clips…`);
+        await runAutoAiClipping(upload.id);
+        setPasteLinkHint(`Done — only viral clips for “${upload.name}” are stored.`);
       } catch (err) {
         setPasteLinkHint(null);
         setError(
@@ -442,7 +535,13 @@ export function UploadPage() {
   }, [uploadPanelOpen]);
 
   const removeFile = async (id: string) => {
+    // Cancel in-flight upload — abort PUT and wipe any partial R2/Firestore record.
     if (id.startsWith("local-")) {
+      const controller = uploadAbortRef.current.get(id);
+      if (controller) {
+        controller.abort();
+        uploadAbortRef.current.delete(id);
+      }
       setRows((prev) => prev.filter((r) => r.id !== id));
       return;
     }
@@ -464,49 +563,11 @@ export function UploadPage() {
 
   const startAiClipping = async () => {
     if (!readyTarget) {
-      setError("Upload a video and wait until Ready, then start AI clipping.");
+      setError("Upload a video first — clipping starts automatically after upload.");
       return;
     }
-
-    setSelectedId(readyTarget.id);
-    setClipping(true);
     setError(null);
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === readyTarget.id ? { ...r, status: "Processing" as const } : r,
-      ),
-    );
-
-    try {
-      const { clips } = await createViralClips(readyTarget.id);
-      invalidateDashboardCache();
-      setRows((prev) =>
-        prev.map((r) =>
-          r.id === readyTarget.id
-            ? {
-                ...r,
-                status: "Ready",
-                clipUrl: clips[0]?.clipUrl,
-                clipTitle: clips[0]?.title,
-                viralScore: clips[0]?.viralScore,
-              }
-            : r,
-        ),
-      );
-      revealClips(clips);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "AI clipping failed. Try again.",
-      );
-      setRows((prev) =>
-        prev.map((r) =>
-          r.id === readyTarget.id ? { ...r, status: "Ready" as const } : r,
-        ),
-      );
-    } finally {
-      setClipping(false);
-      void refresh();
-    }
+    await runAutoAiClipping(readyTarget.id);
   };
 
   const addDraftCrop = () => {
@@ -690,11 +751,11 @@ export function UploadPage() {
       <DashboardMotion delay={0.06}>
         <AppPageHero
           title="Upload your long-form video"
-          description="Browse a file, then use AI (most-watched + viral moments, 30–60s clips) or Manual crop anywhere on your full Cloudinary video. Ratios letterbox — never crop."
+          description="Pick a file — ClipForge finds viral moments automatically. Only those short clips are stored in Cloudflare; the long source is removed after clipping. Cancel anytime to store nothing."
           actions={[
             {
               label: "Browse files",
-              onClick: openUploadPanel,
+              onClick: openBrowse,
               tone: "primary",
               icon: <Upload className="h-3.5 w-3.5" />,
               disabled: busy || clipping,
@@ -765,7 +826,7 @@ export function UploadPage() {
                       ? "Timeline shows video frames · crops go left · tap a crop to play in the center"
                       : resultClips.length
                         ? "Most-watched first, then AI viral picks · 30–60s each · tap to play"
-                        : "Run AI clipping — covers all strong viral moments"}
+                        : "Clips appear here right after upload"}
                   </p>
                 </div>
                 {SHOW_MANUAL_CLIP_MODE ? (
@@ -1080,9 +1141,15 @@ export function UploadPage() {
                     onClick={() => void startAiClipping()}
                   >
                     {clipping
-                      ? "Finding viral clips…"
-                      : "Start AI clipping"}
+                      ? "Cutting viral clips…"
+                      : busy
+                        ? "Uploading…"
+                        : "Retry AI clipping"}
                   </GradientButton>
+                  <p className="mt-1.5 font-sans text-[10px] text-[#7a738c]">
+                    Fast path: 2–3 clips, source download overlaps AI picks.
+                    Long source is removed after clips are ready.
+                  </p>
                 </div>
               ) : null}
               </div>
@@ -1137,7 +1204,11 @@ export function UploadPage() {
                                 : "rounded-[8px] bg-[#ede9fe] px-2 py-0.5 font-sans text-[9px] font-semibold text-[#7c3aed]"
                         }
                       >
-                        {item.clipUrl ? "Clips" : item.status}
+                        {item.clipUrl
+                          ? "Clips"
+                          : item.status === "Processing"
+                            ? "Clipping…"
+                            : item.status}
                       </span>
                       <button
                         type="button"
@@ -1145,8 +1216,17 @@ export function UploadPage() {
                           e.stopPropagation();
                           void removeFile(item.id);
                         }}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-[8px] text-[#6b6680] hover:bg-white"
-                        aria-label={`Remove ${item.name}`}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-[8px] text-[#6b6680] hover:bg-white hover:text-[#be123c]"
+                        aria-label={
+                          item.status === "Uploading"
+                            ? `Cancel upload ${item.name}`
+                            : `Remove ${item.name}`
+                        }
+                        title={
+                          item.status === "Uploading"
+                            ? "Cancel upload — nothing will be stored"
+                            : "Remove"
+                        }
                       >
                         <X className="h-3 w-3" />
                       </button>

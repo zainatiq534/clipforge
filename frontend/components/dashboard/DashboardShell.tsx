@@ -5,7 +5,6 @@ import { CalendarCard } from "@/components/dashboard/CalendarCard";
 import { DashboardBanner } from "@/components/dashboard/DashboardBanner";
 import { DashboardHoverCard } from "@/components/dashboard/DashboardHoverCard";
 import { DataCard } from "@/components/dashboard/DataCard";
-import { ImpactCard } from "@/components/dashboard/ImpactCard";
 import { LastVideosCard } from "@/components/dashboard/LastVideosCard";
 import { MembersCard } from "@/components/dashboard/MembersCard";
 import { NotificationsCard } from "@/components/dashboard/NotificationsCard";
@@ -55,14 +54,14 @@ export function DashboardShell() {
 
         <div
           className={cn(
-            "grid grid-cols-1 gap-3 transition-opacity duration-150 ease-out xs:grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+            "grid grid-cols-1 gap-3 transition-opacity duration-150 ease-out sm:grid-cols-2 lg:grid-cols-3 lg:items-stretch",
             refreshing && !cold ? "opacity-[0.92]" : "opacity-100",
           )}
         >
-          <DashboardHoverCard>
+          <DashboardHoverCard className="h-full">
             <MembersCard user={user} storage={storage} loading={cold} />
           </DashboardHoverCard>
-          <DashboardHoverCard>
+          <DashboardHoverCard className="h-full">
             <DataCard
               hours={stats.hours}
               clipCount={stats.clipCount}
@@ -71,19 +70,23 @@ export function DashboardShell() {
               loading={cold}
             />
           </DashboardHoverCard>
-          <DashboardHoverCard className="sm:col-span-2 lg:col-span-1">
-            <ImpactCard
-              ready={stats.ready}
-              clips={stats.clipCount}
-              avgScore={stats.avgScore}
-              loading={cold}
-            />
+          <DashboardHoverCard className="h-full sm:col-span-2 lg:col-span-1">
+            <div className="grid h-full min-h-[11.5rem] grid-rows-2 gap-2.5">
+              <BrainstormCard
+                topScore={stats.topScore}
+                clipCount={stats.clipCount}
+              />
+              <UpgradeCard
+                planLabel={storage?.planLabel}
+                storagePercent={storage?.storagePercent}
+              />
+            </div>
           </DashboardHoverCard>
         </div>
 
         <div
           className={cn(
-            "grid grid-cols-1 gap-3 transition-opacity duration-150 ease-out xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]",
+            "transition-opacity duration-150 ease-out",
             refreshing && !cold ? "opacity-[0.92]" : "opacity-100",
           )}
         >
@@ -94,20 +97,6 @@ export function DashboardShell() {
               loading={cold}
             />
           </DashboardHoverCard>
-          <div className="flex flex-col gap-3">
-            <DashboardHoverCard>
-              <BrainstormCard
-                topScore={stats.topScore}
-                clipCount={stats.clipCount}
-              />
-            </DashboardHoverCard>
-            <DashboardHoverCard>
-              <UpgradeCard
-                planLabel={storage?.planLabel}
-                storagePercent={storage?.storagePercent}
-              />
-            </DashboardHoverCard>
-          </div>
         </div>
       </div>
 

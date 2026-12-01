@@ -7,7 +7,7 @@ import OpenAI from "openai";
 import { env } from "../config/env.js";
 
 const require = createRequire(import.meta.url);
-const AI_TIMEOUT_MS = 25_000;
+const AI_TIMEOUT_MS = 18_000;
 
 function agentRouterChatClient() {
   const apiKey = env.agentRouter.apiKey;

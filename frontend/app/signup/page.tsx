@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Clapperboard, ShieldCheck, Sparkles, Star } from "lucide-react";
 import {
   LOGIN_VIDEO_BOTTOM,
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function SignupPage() {
   return (
-    <div className="relative isolate min-h-screen bg-[#fbf9ff] text-[#171126]">
+    <div className="relative isolate min-h-dvh bg-[#fbf9ff] text-[#171126]">
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         aria-hidden
@@ -32,31 +33,42 @@ export default function SignupPage() {
         aria-hidden
       />
 
-      <div className="relative z-10 pt-20">
-        <main className="mx-auto mt-1 mb-8 grid w-[min(980px,calc(100%-2rem))] grid-cols-1 items-center gap-5 sm:mt-3 sm:mb-10 sm:w-[min(980px,calc(100%-2.5rem))] lg:grid-cols-[1fr_0.95fr] lg:gap-8">
-          {/* Left: diagonal videos + text (kal wala signup layout) */}
+      {/* Same pattern as login — no overflow clipping */}
+      <div className="relative z-10 flex min-h-dvh flex-col pt-20">
+        <main className="mx-auto grid w-[min(1040px,calc(100%-2rem))] flex-1 grid-cols-1 items-center gap-8 py-5 sm:py-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 xl:gap-14">
           <section
-            className="relative flex flex-col justify-center px-1 py-3 sm:py-4"
+            className="relative w-full max-w-[520px] justify-self-start lg:max-w-none"
             aria-labelledby="intro-title"
           >
-            <div className="relative z-20 mb-2 flex justify-start pl-0 -ml-3 sm:-ml-7 lg:-ml-12 xl:-ml-14">
+            <div className="pointer-events-none absolute -top-1 -left-5 z-20 sm:-left-10 lg:-left-14 xl:-left-20">
               <LoginClipCard
                 src={LOGIN_VIDEO_TOP}
                 label="Clip preview 1"
-                rotate="-rotate-[7deg]"
+                rotate="-rotate-[8deg]"
                 badgeStart={0}
+                size="md"
               />
             </div>
 
-            <div className="relative z-10 max-w-[400px]">
-              <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-[#e6d5ff] bg-white/74 px-2.5 py-1.5 font-sans text-[10px] font-extrabold tracking-[0.08em] text-[#7c35df] uppercase">
+            <div className="pointer-events-none absolute -right-2 bottom-2 z-20 sm:-right-4 sm:bottom-3 lg:-right-6 lg:bottom-4">
+              <LoginClipCard
+                src={LOGIN_VIDEO_BOTTOM}
+                label="Clip preview 2"
+                rotate="rotate-[7deg]"
+                badgeStart={1}
+                size="md"
+              />
+            </div>
+
+            <div className="relative z-10 pl-[5.75rem] pr-[6.5rem] sm:pl-[6.5rem] sm:pr-[7rem] lg:pl-14 lg:pr-20">
+              <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-[#e6d5ff] bg-white/80 px-2.5 py-1 font-sans text-[10px] font-extrabold tracking-[0.08em] text-[#7c35df] uppercase">
                 <Sparkles className="h-3 w-3" strokeWidth={2.2} aria-hidden />
                 Your Creative Workspace
               </div>
 
               <h1
                 id="intro-title"
-                className="mt-3 max-w-[420px] font-display text-[clamp(1.85rem,3.8vw,2.55rem)] leading-[1.05] font-black tracking-[-0.05em] text-[#171126]"
+                className="mt-2 max-w-[20rem] font-display text-[clamp(1.65rem,2.9vw,2.15rem)] leading-[1.06] font-black tracking-[-0.05em] text-[#171126] sm:max-w-[22rem]"
               >
                 Welcome back.
                 <br />
@@ -66,13 +78,13 @@ export default function SignupPage() {
                 </span>
               </h1>
 
-              <p className="mt-3 max-w-[380px] font-sans text-[13.5px] leading-[1.65] text-[#6e687b]">
+              <p className="mt-2 max-w-[19rem] font-sans text-[13px] leading-[1.5] text-[#6e687b]">
                 Sign in to your workspace and keep turning your videos into
                 scroll-stopping content. Your next great clip is just a few clicks
                 away.
               </p>
 
-              <ul className="mt-4 hidden max-w-[380px] flex-col gap-2.5 lg:flex">
+              <ul className="mt-3 hidden max-w-[19rem] flex-col gap-1.5 lg:flex">
                 {[
                   {
                     icon: Clapperboard,
@@ -91,9 +103,9 @@ export default function SignupPage() {
                   return (
                     <li
                       key={item.text}
-                      className="flex items-center gap-2.5 font-sans text-[12.5px] font-semibold text-[#494254]"
+                      className="flex items-center gap-2 font-sans text-[12px] font-semibold text-[#494254]"
                     >
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#f0e5ff] text-[#8538ee]">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-[#f0e5ff] text-[#8538ee]">
                         <Icon className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
                       </span>
                       {item.text}
@@ -101,29 +113,20 @@ export default function SignupPage() {
                   );
                 })}
               </ul>
-            </div>
 
-            <div className="relative z-20 mt-2 flex justify-end pr-1 sm:pr-4 lg:pr-6">
-              <LoginClipCard
-                src={LOGIN_VIDEO_BOTTOM}
-                label="Clip preview 2"
-                rotate="rotate-[6deg]"
-                badgeStart={1}
-              />
+              <div className="h-[7.25rem] sm:h-[7.75rem]" aria-hidden />
             </div>
           </section>
 
           <div
             id="create-account"
-            className="w-full max-w-[460px] justify-self-center lg:max-w-none lg:justify-self-stretch"
+            className="mx-auto w-full max-w-[420px] lg:mx-0 lg:justify-self-end"
           >
-            <SignupForm />
+            <Suspense fallback={null}>
+              <SignupForm compact />
+            </Suspense>
           </div>
         </main>
-
-        <footer className="pb-5 text-center font-sans text-[11px] text-[#aaa2b5]">
-          © 2026 ClipForge AI · Made for creators
-        </footer>
       </div>
     </div>
   );

@@ -17,7 +17,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/Reveal";
-import { SectionLabel } from "@/components/ui/SectionLabel";
 import { cn } from "@/lib/cn";
 
 const TOPICS = [
@@ -147,21 +146,13 @@ export function ContactPage({ className }: ContactPageProps) {
       </div>
 
       <div className="relative z-10 flex min-h-dvh flex-col pt-20">
-        {/* Hero — brand first, one job */}
-        <section className="mx-auto w-full max-w-6xl px-5 pb-10 pt-8 sm:px-8 sm:pb-12 sm:pt-12">
+        {/* Hero */}
+        <section className="mx-auto w-full max-w-6xl px-5 pb-6 pt-4 sm:px-8 sm:pb-8 sm:pt-6">
           <div className="flex flex-col items-center text-center">
             <Reveal immediate>
-              <SectionLabel>Contact</SectionLabel>
-            </Reveal>
-            <Reveal immediate delay={0.05}>
-              <p className="mt-5 font-display text-[0.95rem] font-bold tracking-tight text-[#7c3aed] sm:text-base">
-                ClipForge
-              </p>
-            </Reveal>
-            <Reveal immediate delay={0.1}>
               <h1
                 className={cn(
-                  "mt-2 max-w-3xl font-display font-bold tracking-[-0.03em]",
+                  "max-w-3xl font-display font-bold tracking-[-0.03em]",
                   "text-[2.35rem] leading-[1.12] sm:text-[3.1rem] md:text-[3.55rem]",
                 )}
               >
@@ -169,7 +160,7 @@ export function ContactPage({ className }: ContactPageProps) {
                 <span className="text-[#7c3aed]">you need us.</span>
               </h1>
             </Reveal>
-            <Reveal immediate delay={0.16}>
+            <Reveal immediate delay={0.06}>
               <p
                 className="mt-4 max-w-xl font-sans text-base leading-relaxed sm:mt-5 sm:text-lg"
                 style={{ color: "#6b7280" }}
@@ -182,7 +173,7 @@ export function ContactPage({ className }: ContactPageProps) {
         </section>
 
         {/* Form + picture — directly under hero */}
-        <section className="mx-auto w-full max-w-6xl px-5 pb-10 pt-2 sm:px-8 sm:pb-12 sm:pt-4">
+        <section className="mx-auto w-full max-w-6xl px-5 pb-10 pt-0 sm:px-8 sm:pb-12 sm:pt-1">
           <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)] lg:gap-8">
             <Reveal>
               <div className="relative overflow-hidden rounded-[1.75rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/80 via-[#faf5ff]/85 to-[#ede9fe]/50 p-5 shadow-[0_12px_40px_rgba(124,58,237,0.08)] backdrop-blur-xl sm:rounded-[2rem] sm:p-7">

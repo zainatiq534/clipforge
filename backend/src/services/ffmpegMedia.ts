@@ -135,9 +135,7 @@ function runFfmpeg(args: string[], timeoutMs: number): Promise<void> {
 }
 
 /**
- * Trim locally with a short re-encode.
- * Stream-copy looks "sticky" in players (keyframe cuts / odd timestamps);
- * ultrafast x264 with a regular GOP plays and exports smoothly.
+ * Trim locally — stream-copy first (seconds), fall back to ultrafast re-encode.
  */
 export async function trimLocalToFile(input: {
   sourcePath: string;
@@ -147,6 +145,32 @@ export async function trimLocalToFile(input: {
 }): Promise<void> {
   const start = Math.max(0, input.startSec);
   const duration = Math.max(0.5, input.endSec - input.startSec);
+
+  try {
+    await runFfmpeg(
+      [
+        "-y",
+        "-ss",
+        String(start),
+        "-i",
+        input.sourcePath,
+        "-t",
+        String(duration),
+        "-c",
+        "copy",
+        "-avoid_negative_ts",
+        "make_zero",
+        "-movflags",
+        "+faststart",
+        input.outPath,
+      ],
+      90_000,
+    );
+    const st = await stat(input.outPath);
+    if (st.size > 10_000) return;
+  } catch {
+    /* re-encode below */
+  }
 
   await runFfmpeg(
     [
@@ -162,26 +186,26 @@ export async function trimLocalToFile(input: {
       "-preset",
       "ultrafast",
       "-crf",
-      "23",
+      "28",
       "-pix_fmt",
       "yuv420p",
       "-g",
-      "30",
+      "48",
       "-keyint_min",
-      "30",
+      "48",
       "-sc_threshold",
       "0",
       "-c:a",
       "aac",
       "-b:a",
-      "128k",
+      "96k",
       "-ar",
       "44100",
       "-movflags",
       "+faststart",
       input.outPath,
     ],
-    5 * 60_000,
+    3 * 60_000,
   );
 }
 

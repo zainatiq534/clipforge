@@ -4,6 +4,10 @@ const API_BASE =
 export type ApiErrorBody = {
   error?: string;
   message?: string;
+  details?: {
+    fieldErrors?: Record<string, string[] | undefined>;
+    formErrors?: string[];
+  };
 };
 
 export async function apiFetch<T>(
@@ -27,11 +31,26 @@ export async function apiFetch<T>(
 
   const data = (await res.json().catch(() => ({}))) as T & ApiErrorBody;
   if (!res.ok) {
+    const fieldMessage = firstFieldError(data.details?.fieldErrors);
     throw new Error(
-      humanizeApiError(data.error ?? data.message, res.status),
+      humanizeApiError(
+        fieldMessage ?? data.error ?? data.message,
+        res.status,
+      ),
     );
   }
   return data;
+}
+
+function firstFieldError(
+  fieldErrors?: Record<string, string[] | undefined>,
+): string | undefined {
+  if (!fieldErrors) return undefined;
+  for (const messages of Object.values(fieldErrors)) {
+    const first = messages?.find((msg) => Boolean(msg?.trim()));
+    if (first) return first.trim();
+  }
+  return undefined;
 }
 
 /** Unwrap nested OpenRouter/API JSON blobs into a short user-facing message. */
@@ -70,8 +89,12 @@ function humanizeApiError(raw: string | undefined, status: number): string {
 export type RegisterPayload = {
   email: string;
   password: string;
-  address: string;
   phone: string;
+  /** Optional; kept for profile compatibility. */
+  address?: string;
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
 };
 
 export type AspectPreference = "9:16" | "1:1" | "16:9" | "4:5";

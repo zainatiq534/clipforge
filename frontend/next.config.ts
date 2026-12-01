@@ -7,6 +7,13 @@ const frontendRoot = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   images: {
     qualities: [75, 100],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
+        pathname: "/**",
+      },
+    ],
   },
   experimental: {
     agentFeedback: false,

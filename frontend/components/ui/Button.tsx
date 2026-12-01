@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 function isInternalHref(href: string) {
@@ -28,7 +28,7 @@ type ButtonProps = {
   href?: string;
   type?: "button" | "submit" | "reset";
   disabled?: boolean;
-  onClick?: () => void;
+  onClick?: (event: MouseEvent<HTMLElement>) => void;
   fullWidth?: boolean;
 };
 
@@ -95,13 +95,13 @@ export function Button({
   if (href) {
     if (isInternalHref(href)) {
       return (
-        <Link href={href} prefetch className={classes}>
+        <Link href={href} prefetch className={classes} onClick={onClick}>
           {content}
         </Link>
       );
     }
     return (
-      <a href={href} className={classes}>
+      <a href={href} className={classes} onClick={onClick}>
         {content}
       </a>
     );

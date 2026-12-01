@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@paddle/paddle-js": "^1.6.6",
+    "country-codes-flags-phone-codes": "^1.1.1",
+    "country-flag-icons": "^1.6.20",
     "firebase": "^13.1.0",
     "framer-motion": "^14.0.0",
     "lucide-react": "^1.54.0",

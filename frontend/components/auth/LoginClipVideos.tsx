@@ -67,10 +67,10 @@ function CyclingPlatformBadge({ startIndex = 0 }: { startIndex?: number }) {
 
   return (
     <span
-      className="absolute top-1.5 left-1.5 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-[#0d1020]/78 shadow-sm backdrop-blur-sm"
+      className="absolute top-1.5 left-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-[#0d1020]/78 shadow-sm backdrop-blur-sm"
       aria-label={platform.label}
     >
-      <Icon className="h-3 w-3" />
+      <Icon className="h-3.5 w-3.5" />
     </span>
   );
 }
@@ -81,6 +81,8 @@ type LoginClipCardProps = {
   rotate?: string;
   className?: string;
   badgeStart?: number;
+  /** Clip width presets — `lg` for signup hero frames */
+  size?: "sm" | "md" | "lg";
 };
 
 /** Single tilted phone clip for signup diagonal layout. */
@@ -90,13 +92,21 @@ export function LoginClipCard({
   rotate = "",
   className,
   badgeStart = 0,
+  size = "md",
 }: LoginClipCardProps) {
+  const widthClass =
+    size === "lg"
+      ? "w-[112px] sm:w-[128px] lg:w-[136px]"
+      : size === "sm"
+        ? "w-[72px] sm:w-[78px]"
+        : "w-[100px] sm:w-[112px]";
+
   return (
     <div
       className={cn(
-        "relative aspect-[9/16] w-[88px] overflow-hidden rounded-[14px] border-2 border-white/90 bg-[#171126]",
-        "shadow-[0_12px_28px_rgba(74,37,128,0.18),0_0_0_1px_rgba(196,160,255,0.22)]",
-        "sm:w-[96px]",
+        "relative aspect-[9/16] overflow-hidden rounded-[16px] border-2 border-white/90 bg-[#171126]",
+        "shadow-[0_14px_32px_rgba(74,37,128,0.2),0_0_0_1px_rgba(196,160,255,0.22)]",
+        widthClass,
         rotate,
         className,
       )}

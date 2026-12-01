@@ -14,8 +14,11 @@ import {
 type CreateUserInput = {
   email: string;
   password: string;
-  address: string;
+  address?: string;
   phone: string;
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
 };
 
 export type UpdateUserSettingsInput = {
@@ -102,9 +105,19 @@ export function normalizeUserProfile(
 export async function createUserWithProfile(
   input: CreateUserInput,
 ): Promise<UserProfile> {
+  const displayName =
+    cleanOptionalString(input.displayName) ??
+    cleanOptionalString(
+      [input.firstName, input.lastName]
+        .map((part) => (typeof part === "string" ? part.trim() : ""))
+        .filter(Boolean)
+        .join(" "),
+    );
+
   const user = await auth.createUser({
     email: input.email,
     password: input.password,
+    displayName: displayName ?? undefined,
     emailVerified: false,
     disabled: false,
   });
@@ -113,8 +126,9 @@ export async function createUserWithProfile(
   const profile = normalizeUserProfile({
     uid: user.uid,
     email: input.email.toLowerCase(),
-    address: input.address,
+    address: input.address?.trim() ?? "",
     phone: input.phone,
+    displayName,
     provider: "password",
     plan: DEFAULT_PLAN_ID,
     preferences: DEFAULT_USER_PREFERENCES,

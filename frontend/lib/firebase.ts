@@ -1,5 +1,10 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import {
+  browserLocalPersistence,
+  getAuth,
+  setPersistence,
+  type Auth,
+} from "firebase/auth";
 
 /**
  * Firebase web config (safe to expose in the browser).
@@ -53,5 +58,7 @@ export function getFirebaseApp(): FirebaseApp {
 export function getFirebaseAuth(): Auth {
   if (auth) return auth;
   auth = getAuth(getFirebaseApp());
+  // Persist across tabs/reloads until explicit logout or token expiry.
+  void setPersistence(auth, browserLocalPersistence).catch(() => null);
   return auth;
 }

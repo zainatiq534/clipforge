@@ -12,10 +12,18 @@ import {
 
 export const authRouter = Router();
 
+const passwordPolicy = z
+  .string()
+  .min(8, "Password must be at least 8 characters.")
+  .regex(/[A-Z]/, "Password must include at least 1 uppercase letter.")
+  .regex(
+    /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/,
+    "Password must include at least 1 special character.",
+  );
+
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
-  address: z.string().min(1),
+  password: passwordPolicy,
   phone: z
     .string()
     .min(7)
@@ -24,6 +32,10 @@ const registerSchema = z.object({
       const digits = v.replace(/\D/g, "");
       return digits.length >= 7 && digits.length <= 15;
     }, "Invalid phone number"),
+  address: z.string().max(200).optional().default(""),
+  firstName: z.string().trim().min(2).max(40).optional(),
+  lastName: z.string().trim().min(2).max(40).optional(),
+  displayName: z.string().trim().min(2).max(80).optional(),
 });
 
 const settingsSchema = z.object({
@@ -65,9 +77,11 @@ authRouter.post("/register", async (req, res) => {
     });
   } catch (error) {
     if (error instanceof ZodError) {
+      const flat = error.flatten();
+      const firstField = Object.values(flat.fieldErrors).flat().find(Boolean);
       res.status(400).json({
-        error: "Validation failed",
-        details: error.flatten(),
+        error: firstField ?? flat.formErrors[0] ?? "Validation failed",
+        details: flat,
       });
       return;
     }

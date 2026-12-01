@@ -1,15 +1,64 @@
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
+  getRedirectResult,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updatePassword,
 } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { setAuthSessionCookie } from "@/lib/authSession";
 import { fetchMe, syncProfile, type UserProfile } from "@/lib/api";
+
+const AUTH_NEXT_KEY = "clipforge_auth_next";
+const AUTH_GOOGLE_PENDING_KEY = "clipforge_google_pending";
+
+function authErrorCode(error: unknown): string | null {
+  if (
+    typeof error === "object" &&
+    error &&
+    "code" in error &&
+    typeof (error as { code: unknown }).code === "string"
+  ) {
+    return (error as { code: string }).code;
+  }
+  return null;
+}
+
+function rememberNextPath(nextPath?: string) {
+  if (typeof window === "undefined") return;
+  sessionStorage.setItem(
+    AUTH_NEXT_KEY,
+    nextPath && nextPath.startsWith("/") ? nextPath : "/dashboard",
+  );
+}
+
+function takeNextPath(): string {
+  if (typeof window === "undefined") return "/dashboard";
+  const stored = sessionStorage.getItem(AUTH_NEXT_KEY);
+  sessionStorage.removeItem(AUTH_NEXT_KEY);
+  sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
+  return stored?.startsWith("/") ? stored : "/dashboard";
+}
+
+async function finishGoogleUser(user: {
+  getIdToken: () => Promise<string>;
+  displayName: string | null;
+  photoURL: string | null;
+}) {
+  setAuthSessionCookie(true);
+  const idToken = await user.getIdToken();
+  void syncProfile(idToken, {
+    displayName: user.displayName ?? undefined,
+    photoURL: user.photoURL ?? undefined,
+    provider: "google",
+  }).catch(() => null);
+  return idToken;
+}
 
 export async function loginWithEmail(email: string, password: string) {
   const cred = await signInWithEmailAndPassword(
@@ -17,9 +66,9 @@ export async function loginWithEmail(email: string, password: string) {
     email,
     password,
   );
+  setAuthSessionCookie(true);
   const idToken = await cred.user.getIdToken();
 
-  // Sync profile in background so login → dashboard feels instant
   void syncProfile(idToken, { provider: "password" })
     .catch(() => fetchMe(idToken))
     .catch(() => null);
@@ -27,22 +76,106 @@ export async function loginWithEmail(email: string, password: string) {
   return { user: cred.user, idToken, profile: null as UserProfile | null };
 }
 
-export async function loginWithGoogle() {
+export type GoogleLoginResult =
+  | {
+      redirected: false;
+      user: Awaited<ReturnType<typeof signInWithPopup>>["user"];
+      idToken: string;
+      profile: UserProfile | null;
+    }
+  | { redirected: true };
+
+/**
+ * Prefer popup (with in-app blur overlay). If the browser blocks popups,
+ * fall back to redirect.
+ */
+export async function loginWithGoogle(options?: {
+  nextPath?: string;
+}): Promise<GoogleLoginResult> {
   const provider = new GoogleAuthProvider();
-  const cred = await signInWithPopup(getFirebaseAuth(), provider);
-  const idToken = await cred.user.getIdToken();
+  provider.setCustomParameters({ prompt: "select_account" });
+  const auth = getFirebaseAuth();
+  rememberNextPath(options?.nextPath);
 
-  void syncProfile(idToken, {
-    displayName: cred.user.displayName ?? undefined,
-    photoURL: cred.user.photoURL ?? undefined,
-    provider: "google",
-  }).catch(() => null);
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    const idToken = await finishGoogleUser(cred.user);
+    sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
+    sessionStorage.removeItem(AUTH_NEXT_KEY);
+    return {
+      redirected: false,
+      user: cred.user,
+      idToken,
+      profile: null,
+    };
+  } catch (error) {
+    const code = authErrorCode(error);
+    if (
+      code === "auth/popup-blocked" ||
+      code === "auth/cancelled-popup-request"
+    ) {
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(AUTH_GOOGLE_PENDING_KEY, "1");
+      }
+      await signInWithRedirect(auth, provider);
+      return { redirected: true };
+    }
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
+      sessionStorage.removeItem(AUTH_NEXT_KEY);
+    }
+    throw error;
+  }
+}
 
-  return { user: cred.user, idToken, profile: null as UserProfile | null };
+/** Shared once — prevents React Strict Mode double-mount from dropping the result. */
+let redirectCompletion:
+  | Promise<{ nextPath: string } | null>
+  | null = null;
+
+/** Finish Google redirect (or recover if result was already applied). */
+export async function completeGoogleRedirect(): Promise<{
+  nextPath: string;
+} | null> {
+  if (!redirectCompletion) {
+    redirectCompletion = (async () => {
+      const auth = getFirebaseAuth();
+      await auth.authStateReady();
+
+      try {
+        const result = await getRedirectResult(auth);
+        if (result?.user) {
+          await finishGoogleUser(result.user);
+          return { nextPath: takeNextPath() };
+        }
+      } catch (error) {
+        // Surface real redirect errors; clear pending flag
+        if (typeof window !== "undefined") {
+          sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
+        }
+        throw error;
+      }
+
+      // Fallback: redirect signed the user in, but getRedirectResult was empty
+      // (common with Strict Mode / storage quirks).
+      const pending =
+        typeof window !== "undefined" &&
+        sessionStorage.getItem(AUTH_GOOGLE_PENDING_KEY) === "1";
+      if (pending && auth.currentUser) {
+        await finishGoogleUser(auth.currentUser);
+        return { nextPath: takeNextPath() };
+      }
+
+      return null;
+    })();
+  }
+
+  return redirectCompletion;
 }
 
 export async function logout() {
   await signOut(getFirebaseAuth());
+  setAuthSessionCookie(false);
 }
 
 export async function sendResetPasswordEmail(email: string) {
@@ -66,13 +199,7 @@ export async function changeAccountPassword(input: {
 }
 
 export function firebaseAuthErrorMessage(error: unknown): string {
-  const code =
-    typeof error === "object" &&
-    error &&
-    "code" in error &&
-    typeof (error as { code: unknown }).code === "string"
-      ? (error as { code: string }).code
-      : null;
+  const code = authErrorCode(error);
 
   switch (code) {
     case "auth/invalid-email":
@@ -84,7 +211,9 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     case "auth/invalid-credential":
       return "Incorrect email or password.";
     case "auth/weak-password":
-      return "Password should be at least 6 characters.";
+      return "Password must be at least 8 characters with 1 uppercase letter and 1 special character.";
+    case "auth/email-already-in-use":
+      return "An account with this email already exists. Try signing in instead.";
     case "auth/requires-recent-login":
       return "Please sign in again, then retry changing your password.";
     case "auth/too-many-requests":

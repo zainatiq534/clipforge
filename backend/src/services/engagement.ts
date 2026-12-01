@@ -21,7 +21,8 @@ export const AI_CLIP_TARGET_SEC = 45;
 export function suggestedViralClipCount(durationSec: number): number {
   const duration = Math.max(30, durationSec);
   // Keep this small — each clip is trimmed + uploaded to R2.
-  return clamp(Math.round(duration / 120), 2, 5);
+  // Prefer 2–3 so upload → clips stays fast on long videos.
+  return clamp(Math.round(duration / 200), 2, 3);
 }
 
 /**

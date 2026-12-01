@@ -23,6 +23,8 @@ export type VideoUpload = {
   latestClipTitle?: string;
   latestClipIds?: string[];
   latestViralScore?: number;
+  /** True after the long source video was deleted from R2 (clips remain). */
+  sourcePurged?: boolean;
   createdAt: string;
   updatedAt: string;
 };

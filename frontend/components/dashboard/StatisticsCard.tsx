@@ -58,15 +58,15 @@ export function StatisticsCard({ week, month, loading }: StatisticsCardProps) {
           : "Clips created | Uploads this month"}
       </p>
 
-      <div className="mt-3 flex h-14 items-end gap-1 overflow-x-auto sm:h-16 sm:gap-2">
+      <div className="mt-3 flex h-16 items-end gap-2 sm:h-[4.75rem] sm:gap-3">
         {data.bars.map((h, i) => (
           <div
             key={`${range}-${i}`}
-            className="flex min-w-[1.1rem] flex-1 flex-col items-center gap-1 sm:min-w-0 sm:gap-1.5"
+            className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
           >
-            <div className="flex h-14 w-full items-end justify-center sm:h-16">
+            <div className="flex h-16 w-full items-end justify-center sm:h-[4.75rem]">
               <div
-                className="w-full max-w-[18px] rounded-full bg-gradient-to-t from-[#a78bfa] to-[#ddd6fe] transition-[height] duration-300 ease-out"
+                className="w-full max-w-[28px] rounded-full bg-gradient-to-t from-[#a78bfa] to-[#ddd6fe] transition-[height] duration-300 ease-out"
                 style={{ height: `${loading ? 8 : h}%` }}
               />
             </div>

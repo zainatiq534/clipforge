@@ -26,9 +26,17 @@ export type VideoUpload = {
   latestClipTitle?: string;
   latestViralScore?: number;
   latestClipIds?: string[];
+  sourcePurged?: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+export class UploadCancelledError extends Error {
+  constructor(message = "Upload cancelled.") {
+    super(message);
+    this.name = "UploadCancelledError";
+  }
+}
 
 export type ViralClip = {
   id: string;
@@ -441,11 +449,25 @@ export async function generateEnglishCaptions(mediaUrl: string) {
   );
 }
 
+type UploadVideoOptions = {
+  onProgress?: (pct: number) => void;
+  /** Abort mid-PUT — nothing is completed; R2/Firestore are cleaned up. */
+  signal?: AbortSignal;
+};
+
 /** Upload a local video file to Cloudflare R2 via presigned PUT. */
 export async function uploadVideoToCloudinary(
   file: File,
-  onProgress?: (pct: number) => void,
+  onProgressOrOptions?: ((pct: number) => void) | UploadVideoOptions,
 ): Promise<VideoUpload> {
+  const options: UploadVideoOptions =
+    typeof onProgressOrOptions === "function"
+      ? { onProgress: onProgressOrOptions }
+      : (onProgressOrOptions ?? {});
+  const { onProgress, signal } = options;
+
+  if (signal?.aborted) throw new UploadCancelledError();
+
   const headers = await authHeader();
 
   const signed = await apiFetch<SignResponse>("/uploads/sign", {
@@ -462,47 +484,85 @@ export async function uploadVideoToCloudinary(
     throw new Error("Storage is not configured. Check R2 env vars on the backend.");
   }
 
-  await new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", signed.r2.uploadUrl);
-    xhr.setRequestHeader(
-      "Content-Type",
-      signed.r2.contentType || file.type || "video/mp4",
-    );
-    xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable || !onProgress) return;
-      onProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve();
-        return;
+  const uploadId = signed.upload.id;
+
+  const cleanupCancelled = async () => {
+    await deleteUpload(uploadId).catch(() => undefined);
+  };
+
+  try {
+    if (signal?.aborted) {
+      await cleanupCancelled();
+      throw new UploadCancelledError();
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", signed.r2.uploadUrl);
+      xhr.setRequestHeader(
+        "Content-Type",
+        signed.r2.contentType || file.type || "video/mp4",
+      );
+      xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable || !onProgress) return;
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+          return;
+        }
+        reject(
+          new Error(
+            `R2 upload failed (${xhr.status}). If this is CORS, add localhost to your R2 bucket CORS rules.`,
+          ),
+        );
+      };
+      xhr.onerror = () =>
+        reject(
+          new Error(
+            "Network error uploading to R2. Check bucket CORS allows PUT from this origin.",
+          ),
+        );
+      xhr.onabort = () => reject(new UploadCancelledError());
+
+      const onAbort = () => {
+        try {
+          xhr.abort();
+        } catch {
+          /* ignore */
+        }
+      };
+      if (signal) {
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
       }
-      reject(
-        new Error(
-          `R2 upload failed (${xhr.status}). If this is CORS, add localhost to your R2 bucket CORS rules.`,
-        ),
-      );
-    };
-    xhr.onerror = () =>
-      reject(
-        new Error(
-          "Network error uploading to R2. Check bucket CORS allows PUT from this origin.",
-        ),
-      );
-    xhr.send(file);
-  });
 
-  let durationSec: number | undefined;
-  try {
-    durationSec = await probeBrowserDuration(file);
-  } catch {
-    durationSec = undefined;
-  }
+      xhr.send(file);
+    });
 
-  try {
+    if (signal?.aborted) {
+      await cleanupCancelled();
+      throw new UploadCancelledError();
+    }
+
+    let durationSec: number | undefined;
+    try {
+      durationSec = await probeBrowserDuration(file);
+    } catch {
+      durationSec = undefined;
+    }
+
+    if (signal?.aborted) {
+      await cleanupCancelled();
+      throw new UploadCancelledError();
+    }
+
     const completed = await apiFetch<{ upload: VideoUpload }>(
-      `/uploads/${signed.upload.id}/complete`,
+      `/uploads/${uploadId}/complete`,
       {
         method: "POST",
         headers,
@@ -514,13 +574,17 @@ export async function uploadVideoToCloudinary(
         }),
       },
     );
+
+    if (signal?.aborted) {
+      await cleanupCancelled();
+      throw new UploadCancelledError();
+    }
+
     return completed.upload;
   } catch (error) {
-    await apiFetch(`/uploads/${signed.upload.id}/fail`, {
-      method: "POST",
-      headers,
-      body: "{}",
-    }).catch(() => undefined);
+    // Always hard-delete incomplete uploads — never leave Failed · 0 KB orphans.
+    await cleanupCancelled();
+    if (error instanceof UploadCancelledError) throw error;
     throw error;
   }
 }

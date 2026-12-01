@@ -1,6 +1,11 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { db } from "../config/firebase.js";
+import {
+  deleteR2Object,
+  keyFromStorageId,
+  objectKeyFromParts,
+} from "../config/r2.js";
 import type { UploadStatus, VideoUpload } from "../types/upload.js";
 
 export const UPLOADS_COLLECTION = "uploads";
@@ -53,6 +58,21 @@ export async function getUploadForUser(
   return data;
 }
 
+function isOrphanUpload(upload: VideoUpload): boolean {
+  // Incomplete / cancelled / failed with no usable media — hide and purge.
+  if (upload.status === "failed") return true;
+  if (upload.status === "uploading" && !upload.secureUrl) return true;
+  if (
+    upload.status === "ready" &&
+    !upload.secureUrl &&
+    !upload.sourcePurged &&
+    !upload.latestClipUrl
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function listUploadsForUser(uid: string, limit = 20) {
   // Filter only (no orderBy) so we don't require a composite index to start.
   const snap = await db
@@ -60,8 +80,26 @@ export async function listUploadsForUser(uid: string, limit = 20) {
     .where("uid", "==", uid)
     .get();
 
-  return snap.docs
-    .map((doc) => doc.data() as VideoUpload)
+  const all = snap.docs.map((doc) => doc.data() as VideoUpload);
+  const orphans = all.filter(isOrphanUpload);
+  const keep = all.filter((u) => !isOrphanUpload(u));
+
+  // Best-effort purge of cancelled/failed leftovers (e.g. Failed · 0 KB).
+  void Promise.all(
+    orphans.map(async (upload) => {
+      try {
+        await deleteUploadRecord(upload.id, uid);
+      } catch (error) {
+        console.warn(
+          "[uploads/list] orphan cleanup skipped",
+          upload.id,
+          error instanceof Error ? error.message : error,
+        );
+      }
+    }),
+  ).catch(() => undefined);
+
+  return keep
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
 }
@@ -123,11 +161,60 @@ export async function markUploadFailed(id: string, uid: string) {
   return next;
 }
 
+function sourceObjectKey(upload: VideoUpload): string | null {
+  if (upload.cloudinaryPublicId) {
+    return keyFromStorageId(upload.cloudinaryPublicId, "mp4");
+  }
+  if (upload.folder && upload.publicId) {
+    return objectKeyFromParts(upload.folder, upload.publicId, "mp4");
+  }
+  return null;
+}
+
+/** Delete long-form source from R2; keep Firestore metadata + clips. */
+export async function purgeUploadSource(id: string, uid: string) {
+  const existing = await getUploadForUser(id, uid);
+  if (!existing || existing.sourcePurged) return existing;
+
+  const key = sourceObjectKey(existing);
+  if (key) {
+    await deleteR2Object(key).catch((error) => {
+      console.warn("[uploads/purgeSource] R2 delete skipped", key, error);
+    });
+  }
+
+  const now = new Date().toISOString();
+  await db.collection(UPLOADS_COLLECTION).doc(id).set(
+    {
+      sourcePurged: true,
+      secureUrl: FieldValue.delete(),
+      updatedAt: now,
+      updatedAtServer: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+
+  return {
+    ...existing,
+    sourcePurged: true,
+    secureUrl: undefined,
+    updatedAt: now,
+  } satisfies VideoUpload;
+}
+
 export async function deleteUploadRecord(id: string, uid: string) {
   const existing = await getUploadForUser(id, uid);
   if (!existing) {
     throw Object.assign(new Error("Upload not found"), { status: 404 });
   }
+
+  const key = sourceObjectKey(existing);
+  if (key) {
+    await deleteR2Object(key).catch((error) => {
+      console.warn("[uploads/delete] R2 source delete skipped", key, error);
+    });
+  }
+
   await db.collection(UPLOADS_COLLECTION).doc(id).delete();
   return existing;
 }

@@ -4,10 +4,6 @@ import { publicUrlForKey, keyFromStorageId } from "../config/r2.js";
 import { db } from "../config/firebase.js";
 import { pickViralSegments } from "./agentRouter.js";
 import {
-  AI_CLIP_MAX_SEC,
-  AI_CLIP_MIN_SEC,
-  AI_CLIP_TARGET_SEC,
-  findTopMostWatchedWindows,
   suggestedViralClipCount,
   type MostWatchedWindow,
 } from "./engagement.js";
@@ -16,7 +12,7 @@ import {
   probeDurationSec,
   trimAndUploadClip,
 } from "./ffmpegMedia.js";
-import { getUploadForUser } from "./uploads.js";
+import { getUploadForUser, purgeUploadSource } from "./uploads.js";
 import type { ManualSegment, ViralClip } from "../types/clip.js";
 import { rm } from "node:fs/promises";
 
@@ -141,6 +137,14 @@ async function loadReadyUpload(uploadId: string, uid: string) {
   const upload = await getUploadForUser(uploadId, uid);
   if (!upload) {
     throw Object.assign(new Error("Upload not found"), { status: 404 });
+  }
+  if (upload.sourcePurged) {
+    throw Object.assign(
+      new Error(
+        "The long source video was already removed. Only viral clips are kept in storage.",
+      ),
+      { status: 409 },
+    );
   }
   resolveUploadPublicId(upload);
   if (upload.status !== "ready" && upload.status !== "processing") {
@@ -299,32 +303,29 @@ export async function createViralClipsForUpload(input: {
     });
 
     const targetCount = suggestedViralClipCount(durationSec);
-    const clipLen = Math.min(
-      AI_CLIP_MAX_SEC,
-      Math.max(AI_CLIP_MIN_SEC, Math.min(AI_CLIP_TARGET_SEC, Math.floor(durationSec))),
+
+    // Download source while AI picks windows — biggest wall-clock win.
+    // Skip remote peak-energy ffmpeg probes (very slow on long R2 videos).
+    const downloadPromise = downloadSourceToTemp(sourceUrl)
+      .then((local) => local)
+      .catch((error) => {
+        console.warn(
+          "[clipping] local download failed — trimming from URL",
+          error instanceof Error ? error.message : error,
+        );
+        return null;
+      });
+
+    console.info(
+      `[clipping] fast path: ${targetCount} clips, skip energy scan, duration=${Math.round(durationSec)}s`,
     );
 
-    // Peak-energy = hints for the AI (not the final ranking).
-    const peakHints = await findTopMostWatchedWindows({
-      sourceUrl,
-      durationSec,
-      count: Math.min(8, Math.max(targetCount, 5)),
-      clipLenSec: clipLen,
-      fillFallback: false,
-    });
-
-    // Primary product: AI viral picks (OpenRouter), informed by peak hints.
     const aiSegments = await pickViralSegments({
       fileName: upload.name,
       durationSec,
       count: targetCount,
       occupied: [],
-      peakHints: peakHints.map((w) => ({
-        startSec: w.startSec,
-        endSec: w.endSec,
-        peakSec: w.peakSec,
-        viralScore: w.viralScore,
-      })),
+      peakHints: [],
     });
 
     type WindowMeta = MostWatchedWindow & {
@@ -345,31 +346,10 @@ export async function createViralClipsForUpload(input: {
       reason: seg.reason,
     }));
 
-    // If AI returned fewer than target, fill remaining with unused peak windows.
-    const fillers: WindowMeta[] = [];
-    if (aiWindows.length < targetCount) {
-      for (const peak of [...peakHints].sort(
-        (a, b) => b.viralScore - a.viralScore,
-      )) {
-        if (aiWindows.length + fillers.length >= targetCount) break;
-        const overlaps = [...aiWindows, ...fillers].some(
-          (o) =>
-            Math.min(peak.endSec, o.endSec) -
-              Math.max(peak.startSec, o.startSec) >
-            clipLen * 0.35,
-        );
-        if (overlaps) continue;
-        fillers.push({
-          ...peak,
-          method: "peak-energy",
-          rank: aiWindows.length + fillers.length + 1,
-        });
-      }
-    }
-
-    const limited: WindowMeta[] = [...aiWindows, ...fillers]
-      .slice(0, 5)
+    const limited: WindowMeta[] = aiWindows
+      .slice(0, targetCount)
       .map((w, i) => ({ ...w, rank: i + 1 }));
+
     console.log(
       `[clipping] AI clips (${limited.length}): ${limited
         .map(
@@ -379,19 +359,11 @@ export async function createViralClipsForUpload(input: {
         .join(", ")}`,
     );
 
-    let localSource: { tempDir: string; filePath: string } | null = null;
-    try {
-      localSource = await downloadSourceToTemp(sourceUrl);
-    } catch (error) {
-      console.warn(
-        "[clipping] local download failed — trimming from URL",
-        error instanceof Error ? error.message : error,
-      );
-    }
+    const localSource = await downloadPromise;
 
     const now = new Date().toISOString();
     try {
-      const clips = await mapPool(limited, 3, async (w, index) => {
+      const clips = await mapPool(limited, 4, async (w, index) => {
         const rank = index + 1;
         const id = randomUUID();
         console.info(
@@ -463,6 +435,14 @@ export async function createViralClipsForUpload(input: {
         { merge: true },
       );
       await batch.commit();
+
+      // Keep only viral clips in Cloudflare — remove the long source video.
+      await purgeUploadSource(upload.id, input.uid).catch((error) => {
+        console.warn(
+          "[clipping] source purge failed",
+          error instanceof Error ? error.message : error,
+        );
+      });
 
       return clips;
     } finally {

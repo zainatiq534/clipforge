@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Caveat, Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { AuthSessionSync } from "@/components/auth/AuthSessionSync";
 import { SiteShell } from "@/components/layout/SiteShell";
+import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -35,7 +37,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${outfit.variable} ${plusJakarta.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="min-h-dvh bg-background font-sans text-foreground">
-        <SiteShell>{children}</SiteShell>
+        <ToastProvider>
+          <AuthSessionSync />
+          <SiteShell>{children}</SiteShell>
+        </ToastProvider>
       </body>
     </html>
   );

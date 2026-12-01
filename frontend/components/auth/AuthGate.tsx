@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
+import { setAuthSessionCookie } from "@/lib/authSession";
 import { softReplace } from "@/lib/softNavigate";
 
 type AuthGateProps = {
@@ -12,51 +13,78 @@ type AuthGateProps = {
 
 /**
  * Protects dashboard routes.
- * Always renders `{children}` so navigations stay instant.
- * Overlay only appears after a short delay (cached sessions never flash).
+ * Waits for Firebase to restore a persisted session before redirecting —
+ * avoids bouncing signed-in users to login/home on refresh.
  */
 export function AuthGate({ children }: AuthGateProps) {
   const router = useRouter();
-  const [blocking, setBlocking] = useState(
-    () => !getFirebaseAuth().currentUser,
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  const [ready, setReady] = useState(false);
+  const [authed, setAuthed] = useState(() =>
+    Boolean(getFirebaseAuth().currentUser),
   );
   const [showOverlay, setShowOverlay] = useState(false);
 
+  pathnameRef.current = pathname;
+
   useEffect(() => {
     const auth = getFirebaseAuth();
-    if (auth.currentUser) {
-      setBlocking(false);
-      setShowOverlay(false);
-    }
+    let cancelled = false;
+
+    void (async () => {
+      await auth.authStateReady();
+      if (cancelled) return;
+      const user = auth.currentUser;
+      setAuthSessionCookie(Boolean(user));
+      setAuthed(Boolean(user));
+      setReady(true);
+      if (!user) {
+        const next = pathnameRef.current?.startsWith("/")
+          ? pathnameRef.current
+          : "/dashboard";
+        softReplace(router, `/login?next=${encodeURIComponent(next)}`);
+      }
+    })();
 
     const unsub = onAuthStateChanged(auth, (user) => {
+      setAuthSessionCookie(Boolean(user));
+      setAuthed(Boolean(user));
+      setReady(true);
       if (!user) {
-        setBlocking(true);
         softReplace(router, "/login");
-        return;
       }
-      setBlocking(false);
-      setShowOverlay(false);
     });
-    return () => unsub();
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [router]);
 
   useEffect(() => {
-    if (!blocking) {
+    if (ready && authed) {
       setShowOverlay(false);
       return;
     }
-    const t = window.setTimeout(() => setShowOverlay(true), 180);
+    if (ready && !authed) {
+      setShowOverlay(true);
+      return;
+    }
+    const t = window.setTimeout(() => setShowOverlay(true), 220);
     return () => window.clearTimeout(t);
-  }, [blocking]);
+  }, [ready, authed]);
 
   return (
     <>
       {children}
-      {blocking && showOverlay ? (
+      {(!ready || !authed) && showOverlay ? (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-[#f7f5fc]/75 font-sans text-sm text-[#6b7280] transition-opacity duration-150"
-          style={{ animation: "cf-page-enter 180ms cubic-bezier(0.16,1,0.3,1) both" }}
+          style={{
+            animation:
+              "cf-page-enter 180ms cubic-bezier(0.16,1,0.3,1) both",
+          }}
         >
           Checking session…
         </div>

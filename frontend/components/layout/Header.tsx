@@ -2,6 +2,7 @@
 
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import {
@@ -12,6 +13,8 @@ import {
 import { Icon } from "@/components/ui/Icon";
 import { Typography } from "@/components/ui/Typography";
 import { cn } from "@/lib/cn";
+import { softPush } from "@/lib/softNavigate";
+import { getFirebaseAuth } from "@/lib/firebase";
 
 const navLinks = [
   { label: "Features", href: "/features" },
@@ -31,6 +34,19 @@ type HeaderProps = {
 export function Header({ className, tone = "dark" }: HeaderProps) {
   const isLight = tone === "light";
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+
+  function goGetStarted() {
+    setOpen(false);
+    const user = getFirebaseAuth().currentUser;
+    softPush(router, user ? "/dashboard" : "/signup");
+  }
+
+  function goLogin() {
+    setOpen(false);
+    const user = getFirebaseAuth().currentUser;
+    softPush(router, user ? "/dashboard" : "/login");
+  }
 
   return (
     <header
@@ -69,23 +85,27 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
 
         <div className="flex items-center gap-2 sm:gap-3">
           {isLight ? (
-            <GhostInkButton size="sm" href="/login" className="hidden sm:inline-flex">
+            <GhostInkButton
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={goLogin}
+            >
               Log In
             </GhostInkButton>
           ) : (
             <GhostButton
               size="sm"
-              href="/login"
               className="hidden sm:inline-flex"
+              onClick={goLogin}
             >
               Log In
             </GhostButton>
           )}
           <GradientButton
             size="sm"
-            href="/signup"
             rightIcon={<Icon icon={ArrowRight} size="md" />}
             className="hidden sm:inline-flex"
+            onClick={goGetStarted}
           >
             Get Started
           </GradientButton>
@@ -141,19 +161,19 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
           <div className="mt-2 flex flex-col gap-2 border-t border-white/10 pt-3">
             <GhostButton
               size="sm"
-              href="/login"
               className={cn(
                 "w-full justify-center",
                 isLight ? "text-[#111827]" : undefined,
               )}
+              onClick={goLogin}
             >
               Log In
             </GhostButton>
             <GradientButton
               size="sm"
-              href="/signup"
               className="w-full justify-center"
               rightIcon={<Icon icon={ArrowRight} size="md" />}
+              onClick={goGetStarted}
             >
               Get Started
             </GradientButton>

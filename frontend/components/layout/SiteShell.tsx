@@ -11,6 +11,9 @@ const DARK_HERO_ROUTES = new Set(["/", "/features", "/blog"]);
 /** App routes skip marketing chrome entirely. */
 const APP_PREFIXES = ["/dashboard"];
 
+/** Auth screens keep the header but drop the tall marketing footer (no-scroll UI). */
+const AUTH_ROUTES = new Set(["/login", "/signup", "/forgot-password"]);
+
 const MARKETING_PREFETCH = [
   "/",
   "/features",
@@ -22,6 +25,7 @@ const MARKETING_PREFETCH = [
   "/terms",
   "/login",
   "/signup",
+  "/forgot-password",
   "/dashboard",
   "/dashboard/upload",
   "/dashboard/projects",
@@ -65,6 +69,7 @@ export function SiteShell({ children }: SiteShellProps) {
   }
 
   const tone = DARK_HERO_ROUTES.has(pathname) ? "dark" : "light";
+  const isAuth = AUTH_ROUTES.has(pathname);
 
   return (
     <div className="relative flex min-h-dvh flex-col">
@@ -74,7 +79,7 @@ export function SiteShell({ children }: SiteShellProps) {
         </div>
       </div>
       <div className="flex min-h-dvh flex-1 flex-col">{children}</div>
-      <Footer />
+      {isAuth ? null : <Footer />}
     </div>
   );
 }

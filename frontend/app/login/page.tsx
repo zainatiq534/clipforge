@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { BarChart3, Bolt, Zap } from "lucide-react";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { AppImage } from "@/components/ui/Image";
@@ -106,7 +107,9 @@ export default function LoginPage() {
 
           {/* Right — sign in card */}
           <div id="create-account" className="mx-auto w-full max-w-[420px] lg:mx-0 lg:justify-self-end">
-            <LoginForm />
+            <Suspense fallback={null}>
+              <LoginForm />
+            </Suspense>
           </div>
         </main>
       </div>

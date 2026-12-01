@@ -66,14 +66,13 @@ function applyBundle(
 }
 
 export function useDashboardHome(): DashboardHomeData {
-  const stale = peekDashboardCacheStale();
-  const [user, setUser] = useState<UserProfile | null>(stale?.user ?? null);
-  const [storage, setStorage] = useState<StorageQuotaSnapshot | null>(
-    stale?.storage ?? null,
-  );
-  const [uploads, setUploads] = useState<VideoUpload[]>(stale?.uploads ?? []);
-  const [clips, setClips] = useState<ViralClip[]>(stale?.clips ?? []);
-  const [loading, setLoading] = useState(!stale);
+  // Always start empty so SSR HTML matches the first client render.
+  // sessionStorage cache is applied in useEffect (after mount) to avoid hydration mismatches.
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [storage, setStorage] = useState<StorageQuotaSnapshot | null>(null);
+  const [uploads, setUploads] = useState<VideoUpload[]>([]);
+  const [clips, setClips] = useState<ViralClip[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -83,6 +82,13 @@ export function useDashboardHome(): DashboardHomeData {
     return () => {
       mounted.current = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const stale = peekDashboardCacheStale();
+    if (!stale) return;
+    applyBundle(stale, { setUser, setStorage, setUploads, setClips });
+    setLoading(false);
   }, []);
 
   const refresh = useCallback(async (force = false) => {
