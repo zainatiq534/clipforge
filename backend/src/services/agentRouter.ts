@@ -7,7 +7,7 @@ import OpenAI from "openai";
 import { env } from "../config/env.js";
 
 const require = createRequire(import.meta.url);
-const AI_TIMEOUT_MS = 18_000;
+const AI_TIMEOUT_MS = 28_000;
 
 function agentRouterChatClient() {
   const apiKey = env.agentRouter.apiKey;
@@ -337,7 +337,9 @@ export function heuristicViralSegments(input: {
   );
   const base = cleanTitle(input.fileName);
   const out: ViralSegment[] = [];
-  const ratios = [0.22, 0.38, 0.52, 0.66, 0.78, 0.3, 0.45, 0.6, 0.72, 0.18];
+  const ratios = [
+    0.12, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76, 0.84, 0.16, 0.48,
+  ];
 
   for (const ratio of ratios) {
     if (out.length >= input.count) break;
@@ -514,29 +516,39 @@ export type CaptionSegment = {
 
 /**
  * English captions from clip audio.
- * Prefer OpenRouter Whisper when OPEN_ROUTER_API_KEY is set (Lykhaari path).
- * CAPTIONS_PROVIDER=local|groq|openrouter overrides.
+ * Order: CAPTIONS_PROVIDER first, then Groq → OpenRouter → local → AgentRouter.
  */
 export async function transcribeClipCaptions(
   mediaUrl: string,
 ): Promise<CaptionSegment[]> {
-  const provider = env.captionsProvider;
+  const preferred = env.captionsProvider;
+  const errors: string[] = [];
 
-  const openRouterPreferred =
-    provider === "openrouter" ||
-    (provider !== "local" && provider !== "groq" && Boolean(env.openRouter.apiKey));
-
-  if (openRouterPreferred) {
-    if (!env.openRouter.apiKey) {
-      throw Object.assign(
-        new Error(
-          "Missing OPEN_ROUTER_API_KEY in backend/.env (needed for OpenRouter Whisper captions).",
-        ),
-        { status: 503 },
-      );
-    }
+  const tryGroq = async () => {
+    if (!env.groq.apiKey) return null;
+    console.info("[captions] using Groq Whisper…");
     try {
-      console.info("[captions] using OpenRouter Whisper…", env.openRouter.model);
+      return await withTimeout(
+        transcribeVerboseViaGroq(mediaUrl),
+        90_000,
+        "Caption transcription timed out",
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[captions] Groq failed", message);
+      if (isUnauthorizedAiError(error)) {
+        errors.push("Groq returned 401 — check GROQ_API_KEY.");
+      } else {
+        errors.push(message);
+      }
+      return null;
+    }
+  };
+
+  const tryOpenRouter = async () => {
+    if (!env.openRouter.apiKey) return null;
+    console.info("[captions] using OpenRouter Whisper…", env.openRouter.model);
+    try {
       const { transcribeVerboseViaOpenRouter } = await import(
         "./openRouterWhisper.js"
       );
@@ -547,56 +559,15 @@ export async function transcribeClipCaptions(
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const status =
-        typeof error === "object" &&
-        error &&
-        "status" in error &&
-        typeof (error as { status: unknown }).status === "number"
-          ? (error as { status: number }).status
-          : 0;
-      const creditIssue =
-        status === 402 ||
-        /credits|budget|payment|billing/i.test(message);
-
       console.error("[captions] OpenRouter Whisper failed", message);
-
-      // Auto-fallback so captions still work when OpenRouter is out of credits
-      if (creditIssue && env.groq.apiKey) {
-        console.warn("[captions] OpenRouter credits exhausted — falling back to Groq…");
-        try {
-          return await withTimeout(
-            transcribeVerboseViaGroq(mediaUrl),
-            90_000,
-            "Caption transcription timed out",
-          );
-        } catch (groqErr) {
-          console.error(
-            "[captions] Groq fallback failed",
-            groqErr instanceof Error ? groqErr.message : groqErr,
-          );
-          throw Object.assign(
-            new Error(
-              "OpenRouter is out of credits, and Groq fallback also failed. Add OpenRouter credits or check GROQ_API_KEY.",
-            ),
-            { status: 402 },
-          );
-        }
-      }
-
-      throw Object.assign(
-        new Error(
-          creditIssue
-            ? "OpenRouter is out of credits for captions. Add credits at openrouter.ai/settings/credits, or set CAPTIONS_PROVIDER=groq in backend/.env."
-            : message,
-        ),
-        { status: status || 500 },
-      );
+      errors.push(message);
+      return null;
     }
-  }
+  };
 
-  if (provider === "local" || env.localWhisper.enabled) {
+  const tryLocal = async () => {
+    console.info("[captions] using local Whisper…");
     try {
-      console.info("[captions] using local Whisper…");
       const { transcribeVerboseViaLocal } = await import("./localWhisper.js");
       return await withTimeout(
         transcribeVerboseViaLocal(mediaUrl),
@@ -604,48 +575,54 @@ export async function transcribeClipCaptions(
         "Local caption transcription timed out (first run downloads the model; wait a few minutes)",
       );
     } catch (error) {
-      console.error(
-        "[captions] local Whisper failed",
-        error instanceof Error ? error.message : error,
-      );
-      throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[captions] local Whisper failed", message);
+      errors.push(message);
+      return null;
     }
-  }
+  };
 
-  if (provider === "groq" || env.groq.apiKey) {
+  const tryAgentRouter = async () => {
+    if (!env.agentRouter.apiKey) return null;
+    console.info("[captions] using AgentRouter Whisper…");
     try {
-      console.info("[captions] using Groq Whisper…");
       return await withTimeout(
-        transcribeVerboseViaGroq(mediaUrl),
+        transcribeVerboseViaAgentRouter(mediaUrl),
         90_000,
         "Caption transcription timed out",
       );
     } catch (error) {
-      if (isUnauthorizedAiError(error)) {
-        throw Object.assign(
-          new Error(
-            "Groq returned 401. Check GROQ_API_KEY in backend/.env.",
-          ),
-          { status: 401 },
-        );
-      }
-      throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[captions] AgentRouter Whisper failed", message);
+      errors.push(message);
+      return null;
     }
+  };
+
+  const chain: Array<() => Promise<CaptionSegment[] | null>> = [];
+  if (preferred === "groq") {
+    chain.push(tryGroq, tryOpenRouter, tryLocal, tryAgentRouter);
+  } else if (preferred === "local") {
+    chain.push(tryLocal, tryGroq, tryOpenRouter, tryAgentRouter);
+  } else {
+    // openrouter (default) — still fall through to Groq when credits/API fail
+    chain.push(tryOpenRouter, tryGroq, tryLocal, tryAgentRouter);
   }
 
-  if (env.agentRouter.apiKey) {
-    return await withTimeout(
-      transcribeVerboseViaAgentRouter(mediaUrl),
-      90_000,
-      "Caption transcription timed out",
-    );
+  for (const step of chain) {
+    const result = await step();
+    if (result?.length) return result;
   }
 
+  const detail = errors[0] ?? "No caption engine succeeded.";
+  const creditHint = /credits|budget|payment|billing/i.test(detail)
+    ? " OpenRouter is out of credits — set CAPTIONS_PROVIDER=groq or add OpenRouter credits."
+    : "";
   throw Object.assign(
     new Error(
-      "No caption engine available. Set OPEN_ROUTER_API_KEY (openai/whisper-1) in backend/.env.",
+      `Could not generate English captions. ${detail}${creditHint}`.trim(),
     ),
-    { status: 503 },
+    { status: 502 },
   );
 }
 

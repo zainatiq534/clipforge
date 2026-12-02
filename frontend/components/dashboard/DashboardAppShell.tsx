@@ -15,37 +15,45 @@ type DashboardAppShellProps = {
 export function DashboardAppShell({ children }: DashboardAppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const isEditor = pathname?.startsWith("/dashboard/editor");
-  const isSettings = pathname?.startsWith("/dashboard/settings");
+  const isEditor = Boolean(pathname?.startsWith("/dashboard/editor"));
+  const isSettings = Boolean(pathname?.startsWith("/dashboard/settings"));
 
-  // Warm sibling dashboard routes so sidebar clicks feel instant
+  // Warm RSC routes + JS page chunks so sidebar clicks paint immediately
   useEffect(() => {
     for (const item of DASHBOARD_NAV) {
       router.prefetch(item.href);
     }
     router.prefetch("/dashboard/settings");
     router.prefetch("/dashboard/editor");
-  }, [router]);
 
-  if (isEditor) {
-    return (
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#f7f5fc] text-[#1a1a1f] md:flex-row">
-        <div className="hidden h-full shrink-0 self-stretch p-2 md:block">
-          <DashboardSidebar />
-        </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-2">
-          <div className="min-h-0 min-w-0 flex-1">{children}</div>
-        </div>
-        <DashboardMobileNav />
-      </div>
-    );
-  }
+    const idle =
+      typeof window !== "undefined" && "requestIdleCallback" in window
+        ? window.requestIdleCallback.bind(window)
+        : (cb: () => void) => window.setTimeout(cb, 120);
+
+    const cancel =
+      typeof window !== "undefined" && "cancelIdleCallback" in window
+        ? window.cancelIdleCallback.bind(window)
+        : (id: number) => window.clearTimeout(id);
+
+    const id = idle(() => {
+      void import("@/components/dashboard/pages/ProjectsPage");
+      void import("@/components/dashboard/pages/UploadPage");
+      void import("@/components/dashboard/pages/ViralPage");
+      void import("@/components/dashboard/pages/SettingsPage");
+      void import("@/components/dashboard/pages/EditorPage");
+    });
+
+    return () => cancel(id as number);
+  }, [router]);
 
   return (
     <div
       className={cn(
-        "relative min-h-dvh w-full text-[#1a1a1f]",
-        !isSettings && "bg-white",
+        "relative w-full text-[#1a1a1f]",
+        isEditor
+          ? "h-dvh overflow-hidden bg-[#f7f5fc]"
+          : cn("min-h-dvh", !isSettings && "bg-white"),
       )}
     >
       {isSettings ? (
@@ -57,26 +65,47 @@ export function DashboardAppShell({ children }: DashboardAppShellProps) {
             src="/settings-atmosphere.jpg"
             alt=""
             className="h-full w-full object-cover object-center"
+            decoding="async"
+            fetchPriority="low"
           />
         </div>
       ) : null}
 
       <div
         className={cn(
-          "relative z-10 flex min-h-dvh w-full items-start gap-2 sm:gap-3 md:gap-4",
-          "p-2 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-3 md:p-4 md:pb-4",
+          "relative z-10 flex w-full",
+          isEditor
+            ? "h-full flex-col overflow-hidden md:flex-row md:p-2"
+            : cn(
+                "min-h-dvh items-start gap-2 sm:gap-3 md:gap-4",
+                "p-2 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:p-3 md:p-4 md:pb-4",
+              ),
         )}
       >
-        <div className="sticky top-3 z-20 hidden h-[calc(100dvh-1.5rem)] shrink-0 self-start sm:top-4 sm:h-[calc(100dvh-2rem)] md:block [&>*]:h-full">
-          <DashboardSidebar />
-        </div>
         <div
           className={cn(
-            "min-w-0 flex-1 overflow-x-hidden",
-            isSettings && "bg-transparent",
+            "shrink-0",
+            isEditor
+              ? "hidden h-full self-stretch md:block"
+              : "sticky top-3 z-20 hidden h-[calc(100dvh-1.5rem)] self-start sm:top-4 sm:h-[calc(100dvh-2rem)] md:block [&>*]:h-full",
           )}
         >
-          {children}
+          <DashboardSidebar />
+        </div>
+
+        <div
+          className={cn(
+            "min-w-0 flex-1",
+            isEditor
+              ? "flex min-h-0 flex-col overflow-hidden p-2 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:p-0 md:pb-0"
+              : cn("overflow-x-hidden", isSettings && "bg-transparent"),
+          )}
+        >
+          {isEditor ? (
+            <div className="min-h-0 min-w-0 flex-1">{children}</div>
+          ) : (
+            children
+          )}
         </div>
       </div>
 

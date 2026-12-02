@@ -273,13 +273,25 @@ export async function listUploads() {
 }
 
 /** Import YouTube / direct video URL into R2 as a normal upload. */
-export async function importVideoFromUrl(url: string) {
+export async function importVideoFromUrl(
+  url: string,
+  options?: { signal?: AbortSignal },
+) {
   const headers = await authHeader();
   const API_BASE =
     process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:4000";
   const controller = new AbortController();
   // YouTube download + R2 upload can take a while
   const timer = setTimeout(() => controller.abort(), 15 * 60_000);
+  const outer = options?.signal;
+  const onOuterAbort = () => controller.abort();
+  if (outer) {
+    if (outer.aborted) {
+      clearTimeout(timer);
+      throw new UploadCancelledError("Import cancelled.");
+    }
+    outer.addEventListener("abort", onOuterAbort, { once: true });
+  }
   try {
     const res = await fetch(`${API_BASE}/uploads/from-url`, {
       method: "POST",
@@ -302,6 +314,9 @@ export async function importVideoFromUrl(url: string) {
     }
     return { upload: data.upload };
   } catch (error) {
+    if (outer?.aborted) {
+      throw new UploadCancelledError("Import cancelled.");
+    }
     if (error instanceof Error && error.name === "AbortError") {
       throw new Error(
         "Import timed out. Try a shorter video, or upload the file instead.",
@@ -310,6 +325,7 @@ export async function importVideoFromUrl(url: string) {
     throw error;
   } finally {
     clearTimeout(timer);
+    outer?.removeEventListener("abort", onOuterAbort);
   }
 }
 
@@ -332,12 +348,21 @@ async function postClips(
   body: string,
   timeoutMs: number,
   failLabel: string,
+  signal?: AbortSignal,
 ) {
   const headers = await authHeader();
   const API_BASE =
     process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:4000";
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onOuterAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(timer);
+      throw new UploadCancelledError("Clipping cancelled.");
+    }
+    signal.addEventListener("abort", onOuterAbort, { once: true });
+  }
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
@@ -366,24 +391,40 @@ async function postClips(
     }
     return { clips, clip: clips[0]! };
   } catch (error) {
+    if (signal?.aborted) {
+      throw new UploadCancelledError("Clipping cancelled.");
+    }
     if (error instanceof Error && error.name === "AbortError") {
       throw new Error(
-        "Clipping took too long. Restart the backend and try again.",
+        "Clipping took too long. Keep the backend running and try again.",
+      );
+    }
+    if (
+      error instanceof TypeError ||
+      (error instanceof Error && /failed to fetch|networkerror|load failed/i.test(error.message))
+    ) {
+      throw new Error(
+        `Cannot reach ClipForge API at ${API_BASE}. Make sure the backend is running on port 4000 (and wasn’t restarted mid-clip), then retry.`,
       );
     }
     throw error;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onOuterAbort);
   }
 }
 
 /** AI: most-watched + predicted viral clips (30–60s each, count scales with length). */
-export async function createViralClips(uploadId: string) {
+export async function createViralClips(
+  uploadId: string,
+  options?: { signal?: AbortSignal },
+) {
   return postClips(
     `/uploads/${uploadId}/clip`,
     "{}",
-    20 * 60_000,
+    30 * 60_000,
     "AI clipping failed",
+    options?.signal,
   );
 }
 

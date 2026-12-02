@@ -49,16 +49,15 @@ body {
 }
 
 .cf-page-enter {
-  animation: cf-page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cf-page-enter 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Dashboard routes skip enter animation for instant sidebar clicks */
 .cf-page-enter-dashboard {
-  animation: cf-page-enter-dashboard 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: none;
 }
 
-/* Clear will-change / transform after enter so nested scroll areas work */
-.cf-page-enter,
-.cf-page-enter-dashboard {
+.cf-page-enter {
   animation-fill-mode: backwards;
 }
 
@@ -69,10 +68,10 @@ body {
   }
 }
 
-/* Native View Transitions (Chromium) — soft crossfade between routes */
+/* Native View Transitions (Chromium) — keep tiny so navigations feel instant */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 200ms;
+  animation-duration: 80ms;
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 

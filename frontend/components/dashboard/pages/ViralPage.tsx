@@ -3,7 +3,13 @@
 import { Flame, Film, Scissors, TrendingUp, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { AppPageHero } from "@/components/dashboard/AppPageHero";
 import { DashboardHoverCard } from "@/components/dashboard/DashboardHoverCard";
 import { DashboardMotion } from "@/components/dashboard/DashboardMotion";
@@ -54,7 +60,7 @@ export function ViralPage() {
       setClips(warm.clips);
       setUploads(warm.uploads);
       setLoading(false);
-      void loadDashboardBundle({ force: true })
+      void loadDashboardBundle()
         .then((bundle) => {
           setClips(bundle.clips);
           setUploads(bundle.uploads);
@@ -63,7 +69,7 @@ export function ViralPage() {
       return;
     }
 
-    setLoading(true);
+    if (!warm) setLoading(true);
     try {
       const bundle = await loadDashboardBundle({ force });
       setClips(bundle.clips);
@@ -76,6 +82,14 @@ export function ViralPage() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useLayoutEffect(() => {
+    const warm = peekDashboardCacheStale();
+    if (!warm) return;
+    setClips(warm.clips);
+    setUploads(warm.uploads);
+    setLoading(false);
   }, []);
 
   useEffect(() => {

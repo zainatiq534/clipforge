@@ -12,7 +12,14 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AppPageHero } from "@/components/dashboard/AppPageHero";
 import { DashboardMotion } from "@/components/dashboard/DashboardMotion";
 import { cn } from "@/lib/cn";
@@ -152,13 +159,14 @@ export function ProjectsPage() {
     if (!force && warm) {
       setCards(buildCards(warm.uploads, warm.clips));
       setLoading(false);
-      void loadDashboardBundle({ force: true })
+      // Respect TTL — only hit the network when the shared cache is stale.
+      void loadDashboardBundle()
         .then((bundle) => setCards(buildCards(bundle.uploads, bundle.clips)))
         .catch(() => undefined);
       return;
     }
 
-    setLoading(true);
+    if (!warm) setLoading(true);
     try {
       const bundle = await loadDashboardBundle({ force });
       setCards(buildCards(bundle.uploads, bundle.clips));
@@ -168,6 +176,13 @@ export function ProjectsPage() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useLayoutEffect(() => {
+    const warm = peekDashboardCacheStale();
+    if (!warm) return;
+    setCards(buildCards(warm.uploads, warm.clips));
+    setLoading(false);
   }, []);
 
   useEffect(() => {

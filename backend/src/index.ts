@@ -53,6 +53,13 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(env.port, () => {
+const server = app.listen(env.port, () => {
   console.log(`ClipForge API listening on http://localhost:${env.port}`);
 });
+
+// Clipping downloads + trims 8–10 clips; Node’s default ~5m requestTimeout
+// aborts the socket → browser shows “Failed to fetch”.
+server.requestTimeout = 30 * 60 * 1000;
+server.headersTimeout = 31 * 60 * 1000;
+server.keepAliveTimeout = 70 * 1000;
+server.timeout = 30 * 60 * 1000;

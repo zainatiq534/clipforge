@@ -17,12 +17,20 @@ export const AI_CLIP_MIN_SEC = 30;
 export const AI_CLIP_MAX_SEC = 60;
 export const AI_CLIP_TARGET_SEC = 45;
 
-/** How many clips to aim for from a long video (scales with duration). */
+/**
+ * How many viral clips to produce — scales with video length.
+ * Short → 3 · Medium/normal → 5–6 · Long → 8–10
+ */
 export function suggestedViralClipCount(durationSec: number): number {
   const duration = Math.max(30, durationSec);
-  // Keep this small — each clip is trimmed + uploaded to R2.
-  // Prefer 2–3 so upload → clips stays fast on long videos.
-  return clamp(Math.round(duration / 200), 2, 3);
+  // Short: under ~8 minutes
+  if (duration < 8 * 60) return 3;
+  // Medium / normal: ~8–20 minutes → 5–6
+  if (duration < 20 * 60) return duration < 14 * 60 ? 5 : 6;
+  // Long: 20+ minutes → 8–10
+  if (duration < 35 * 60) return 8;
+  if (duration < 50 * 60) return 9;
+  return 10;
 }
 
 /**

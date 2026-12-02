@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import type { StorageQuotaSnapshot, UserProfile } from "@/lib/api";
 import {
@@ -84,7 +91,7 @@ export function useDashboardHome(): DashboardHomeData {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stale = peekDashboardCacheStale();
     if (!stale) return;
     applyBundle(stale, { setUser, setStorage, setUploads, setClips });
@@ -109,10 +116,17 @@ export function useDashboardHome(): DashboardHomeData {
     const hasPaint = Boolean(remembered);
 
     const revalidateQuietly = async () => {
+      const fresh = peekDashboardCache();
+      const needProfile = !fresh?.user || !fresh?.storage;
+      // Skip network when TTL-fresh and profile already cached.
+      if (!needProfile && fresh) return;
       setRefreshing(true);
       try {
         const idToken = await authUser.getIdToken();
-        const bundle = await loadDashboardBundle({ force: true, idToken });
+        const bundle = await loadDashboardBundle({
+          force: needProfile || !fresh,
+          idToken,
+        });
         if (!mounted.current) return;
         applyBundle(bundle, { setUser, setStorage, setUploads, setClips });
         setError(null);

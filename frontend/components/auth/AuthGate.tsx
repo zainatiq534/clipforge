@@ -20,7 +20,10 @@ export function AuthGate({ children }: AuthGateProps) {
   const router = useRouter();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
-  const [ready, setReady] = useState(false);
+  // If Firebase already restored a user, skip the "Checking session…" gate.
+  const [ready, setReady] = useState(() =>
+    Boolean(getFirebaseAuth().currentUser),
+  );
   const [authed, setAuthed] = useState(() =>
     Boolean(getFirebaseAuth().currentUser),
   );
@@ -71,7 +74,7 @@ export function AuthGate({ children }: AuthGateProps) {
       setShowOverlay(true);
       return;
     }
-    const t = window.setTimeout(() => setShowOverlay(true), 220);
+    const t = window.setTimeout(() => setShowOverlay(true), 80);
     return () => window.clearTimeout(t);
   }, [ready, authed]);
 

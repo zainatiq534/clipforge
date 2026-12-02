@@ -23,6 +23,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -44,6 +45,12 @@ import {
   firebaseAuthErrorMessage,
   sendResetPasswordEmail,
 } from "@/lib/auth";
+import {
+  loadDashboardBundle,
+  patchDashboardCache,
+  peekDashboardCache,
+  peekDashboardCacheStale,
+} from "@/lib/dashboardCache";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { cn } from "@/lib/cn";
 import { usePaddle } from "@/lib/usePaddle";
@@ -315,7 +322,6 @@ export function SettingsPage() {
   );
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const user = getFirebaseAuth().currentUser;
@@ -323,19 +329,54 @@ export function SettingsPage() {
         router.replace("/login");
         return;
       }
+
+      const fresh = peekDashboardCache();
+      if (fresh?.user && fresh?.storage) {
+        setForm(profileToForm(fresh.user));
+        setStorage(fresh.storage);
+        setLoading(false);
+        return;
+      }
+
+      const remembered = peekDashboardCacheStale();
+      if (remembered?.user || remembered?.storage) {
+        if (remembered.user) setForm(profileToForm(remembered.user));
+        if (remembered.storage) setStorage(remembered.storage);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+
       const idToken = await user.getIdToken();
-      const [{ user: profile }, { storage: quota }] = await Promise.all([
-        fetchMe(idToken),
-        fetchStorageQuota(idToken),
-      ]);
-      setForm(profileToForm(profile));
-      setStorage(quota);
+      const bundle = await loadDashboardBundle({ force: true, idToken });
+      if (bundle.user) setForm(profileToForm(bundle.user));
+      if (bundle.storage) setStorage(bundle.storage);
+
+      // Ensure profile/quota land in the shared cache even if parallel
+      // uploads-only fetches raced without an idToken.
+      if (!bundle.user || !bundle.storage) {
+        const [{ user: profile }, { storage: quota }] = await Promise.all([
+          fetchMe(idToken),
+          fetchStorageQuota(idToken),
+        ]);
+        setForm(profileToForm(profile));
+        setStorage(quota);
+        patchDashboardCache({ user: profile, storage: quota });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load settings.");
     } finally {
       setLoading(false);
     }
   }, [router]);
+
+  useLayoutEffect(() => {
+    const warm = peekDashboardCacheStale();
+    if (!warm?.user && !warm?.storage) return;
+    if (warm.user) setForm(profileToForm(warm.user));
+    if (warm.storage) setStorage(warm.storage);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -378,6 +419,7 @@ export function SettingsPage() {
         preferences: form.preferences,
       });
       setForm(profileToForm(profile));
+      patchDashboardCache({ user: profile });
       setMessage("Settings saved.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save settings.");
@@ -402,6 +444,7 @@ export function SettingsPage() {
         const idToken = await user.getIdToken();
         const res = await upgradeStoragePlan(idToken, planId);
         setStorage(res.storage);
+        patchDashboardCache({ storage: res.storage });
         setMessage(`Plan updated to ${res.storage.planLabel}.`);
         return;
       }
@@ -603,7 +646,7 @@ export function SettingsPage() {
         )}
 
         <div className="mt-5">
-          <AnimatePresence mode="wait">
+          <AnimatePresence initial={false}>
             {tab === "profile" ? (
               <GlassPanel
                 key="profile"

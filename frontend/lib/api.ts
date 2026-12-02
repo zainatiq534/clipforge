@@ -23,9 +23,13 @@ export async function apiFetch<T>(
         ...(init.headers ?? {}),
       },
     });
-  } catch {
+  } catch (error) {
+    const detail =
+      error instanceof Error && error.message && error.message !== "Failed to fetch"
+        ? ` (${error.message})`
+        : "";
     throw new Error(
-      `Cannot reach ClipForge API at ${API_BASE}. Start the backend (port 4000) and try again.`,
+      `Cannot reach ClipForge API at ${API_BASE}. Start the backend (port 4000) and try again${detail}.`,
     );
   }
 
@@ -81,7 +85,11 @@ function humanizeApiError(raw: string | undefined, status: number): string {
     status === 402 ||
     /credits|budget|payment|billing|weight_exceeds/i.test(text)
   ) {
-    return "Caption credits ran out on OpenRouter. Add credits, or ClipForge will try Groq automatically if configured.";
+    // Prefer the backend’s concrete message when it already mentions Groq/fallback.
+    if (/groq|CAPTIONS_PROVIDER|fallback/i.test(text)) {
+      return text.slice(0, 280);
+    }
+    return "OpenRouter caption credits ran out. ClipForge should use Groq next — set CAPTIONS_PROVIDER=groq in backend/.env if this keeps failing.";
   }
   return text.slice(0, 280);
 }

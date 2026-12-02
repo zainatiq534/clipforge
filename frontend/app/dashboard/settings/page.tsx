@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { Suspense } from "react";
-import { SettingsPage } from "@/components/dashboard/pages/SettingsPage";
+import { DashboardPageFallback } from "@/components/dashboard/DashboardPageFallback";
 
 export const metadata: Metadata = {
   title: "Settings — ClipForge",
   description: "ClipForge workspace settings",
 };
 
+const SettingsPage = dynamic(
+  () =>
+    import("@/components/dashboard/pages/SettingsPage").then(
+      (m) => m.SettingsPage,
+    ),
+  { loading: () => <DashboardPageFallback /> },
+);
+
 export default function Page() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[40vh] items-center justify-center font-sans text-sm text-[#6b21a8]">
-          Loading settings…
-        </div>
-      }
-    >
+    <Suspense fallback={<DashboardPageFallback />}>
       <SettingsPage />
     </Suspense>
   );

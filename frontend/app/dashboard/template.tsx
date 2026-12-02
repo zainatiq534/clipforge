@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { PageEnter } from "@/components/motion/PageEnter";
 
-/** Soft enter for dashboard route switches (sidebar / mobile nav). */
+/**
+ * Pass-through template — no enter animation remount delay on sidebar clicks.
+ * (App Router templates remount every navigation; animating here felt like lag.)
+ */
 export default function DashboardTemplate({
   children,
 }: {
   children: ReactNode;
 }) {
-  return <PageEnter tone="dashboard">{children}</PageEnter>;
+  return <>{children}</>;
 }
