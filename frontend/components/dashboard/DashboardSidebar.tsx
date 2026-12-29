@@ -132,7 +132,7 @@ export function DashboardSidebar({ dark = false }: { dark?: boolean }) {
             <Link
               key={item.key}
               href={item.href}
-              prefetch
+              prefetch={false}
               title={item.label}
               aria-label={item.label}
               onMouseEnter={() => {

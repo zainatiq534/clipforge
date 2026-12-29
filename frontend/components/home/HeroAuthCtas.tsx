@@ -11,7 +11,6 @@ import {
   marketingAuthHrefSSR,
 } from "@/lib/authRedirect";
 import { hasLiveAuthSession } from "@/lib/authSession";
-import { getFirebaseAuth } from "@/lib/firebase";
 
 /**
  * Hero CTAs: new visitors → signup, returning → login, signed-in → upload.
@@ -23,8 +22,7 @@ export function HeroAuthCtas() {
   );
 
   useEffect(() => {
-    const signedIn =
-      Boolean(getFirebaseAuth().currentUser) && hasLiveAuthSession();
+    const signedIn = hasLiveAuthSession();
     setHref(
       signedIn
         ? DASHBOARD_UPLOAD_PATH

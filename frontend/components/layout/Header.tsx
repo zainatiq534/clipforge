@@ -2,8 +2,8 @@
 
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import {
   GhostButton,
@@ -14,7 +14,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Typography } from "@/components/ui/Typography";
 import { cn } from "@/lib/cn";
 import { softPush } from "@/lib/softNavigate";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { hasLiveAuthSession } from "@/lib/authSession";
 
 const navLinks = [
   { label: "Features", href: "/features" },
@@ -35,17 +35,20 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
   const isLight = tone === "light";
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
 
   function goGetStarted() {
     setOpen(false);
-    const user = getFirebaseAuth().currentUser;
-    softPush(router, user ? "/dashboard" : "/signup");
+    softPush(router, hasLiveAuthSession() ? "/dashboard" : "/signup");
   }
 
   function goLogin() {
     setOpen(false);
-    const user = getFirebaseAuth().currentUser;
-    softPush(router, user ? "/dashboard" : "/login");
+    softPush(router, hasLiveAuthSession() ? "/dashboard" : "/login");
   }
 
   return (
@@ -63,7 +66,8 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
             <Link
               key={link.href}
               href={link.href}
-              prefetch
+              prefetch={false}
+              onMouseEnter={() => router.prefetch(link.href)}
               className="group"
               onClick={(e) => {
                 const hash = link.href.includes("#")
@@ -167,9 +171,8 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
               <Link
                 key={link.href}
                 href={link.href}
-                prefetch
+                prefetch={false}
                 onClick={(e) => {
-                  setOpen(false);
                   const hash = link.href.includes("#")
                     ? link.href.slice(link.href.indexOf("#") + 1)
                     : "";
@@ -180,6 +183,7 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
                       window.location.pathname === "")
                   ) {
                     e.preventDefault();
+                    setOpen(false);
                     const el = document.getElementById(hash);
                     if (el) {
                       window.history.pushState(null, "", `/#${hash}`);

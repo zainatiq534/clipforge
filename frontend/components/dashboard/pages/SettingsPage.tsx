@@ -49,7 +49,6 @@ import {
 } from "@/lib/auth";
 import {
   invalidateDashboardCache,
-  loadDashboardBundle,
   patchDashboardCache,
   peekDashboardCache,
   peekDashboardCacheStale,
@@ -370,21 +369,13 @@ export function SettingsPage() {
       }
 
       const idToken = await user.getIdToken();
-      const bundle = await loadDashboardBundle({ force: true, idToken });
-      if (bundle.user) setForm(profileToForm(bundle.user));
-      if (bundle.storage) setStorage(bundle.storage);
-
-      // Ensure profile/quota land in the shared cache even if parallel
-      // uploads-only fetches raced without an idToken.
-      if (!bundle.user || !bundle.storage) {
-        const [{ user: profile }, { storage: quota }] = await Promise.all([
-          fetchMe(idToken),
-          fetchStorageQuota(idToken),
-        ]);
-        setForm(profileToForm(profile));
-        setStorage(quota);
-        patchDashboardCache({ user: profile, storage: quota });
-      }
+      const [{ user: profile }, { storage: quota }] = await Promise.all([
+        fetchMe(idToken),
+        fetchStorageQuota(idToken),
+      ]);
+      setForm(profileToForm(profile));
+      setStorage(quota);
+      patchDashboardCache({ user: profile, storage: quota });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load settings.");
     } finally {

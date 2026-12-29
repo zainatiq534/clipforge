@@ -23,7 +23,6 @@ export function InstagramIcon({ className }: BrandIconProps) {
         alt=""
         width={128}
         height={128}
-        quality={100}
         className="h-full w-full object-cover object-center"
       />
     </span>

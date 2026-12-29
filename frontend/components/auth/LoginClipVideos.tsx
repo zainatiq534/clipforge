@@ -7,12 +7,12 @@ import { cn } from "@/lib/cn";
 
 export const LOGIN_VIDEO_TOP = cloudinaryHqVideo(
   "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792495786/Man_speaking_into_microphone_20261020162259.mp4",
-  { width: 720 },
+  { width: 360 },
 );
 
 export const LOGIN_VIDEO_BOTTOM = cloudinaryHqVideo(
   "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792495799/Man_speaking_into_microphone_20261020161903.mp4",
-  { width: 720 },
+  { width: 360 },
 );
 
 const platforms = [
@@ -45,7 +45,7 @@ function AutoVideo({ src, label }: { src: string; label: string }) {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label={label}
     />

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 const VIDEO_SRC = cloudinaryHqVideo(
   "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792500586/Man_speaking_into_microphone_20261020174816.mp4",
-  { width: 1280 },
+  { width: 720 },
 );
 
 function formatTime(seconds: number) {
@@ -25,8 +25,8 @@ type ShowcaseVideoPlayerProps = {
 /** Autoplaying muted preview in FeatureShowcase (Smart Clipping section). */
 export function ShowcaseVideoPlayer({ className }: ShowcaseVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [progress, setProgress] = useState(0.18);
-  const [current, setCurrent] = useState("00:00");
+  const progressRef = useRef<HTMLDivElement>(null);
+  const currentRef = useRef<HTMLSpanElement>(null);
   const [duration, setDuration] = useState("00:00");
   const [playing, setPlaying] = useState(false);
 
@@ -43,8 +43,12 @@ export function ShowcaseVideoPlayer({ className }: ShowcaseVideoPlayerProps) {
 
     const onTime = () => {
       if (!el.duration) return;
-      setProgress(el.currentTime / el.duration);
-      setCurrent(formatTime(el.currentTime));
+      if (progressRef.current) {
+        progressRef.current.style.width = `${(el.currentTime / el.duration) * 100}%`;
+      }
+      if (currentRef.current) {
+        currentRef.current.textContent = formatTime(el.currentTime);
+      }
     };
     const onMeta = () => setDuration(formatTime(el.duration));
     const onPlay = () => setPlaying(true);
@@ -79,7 +83,7 @@ export function ShowcaseVideoPlayer({ className }: ShowcaseVideoPlayerProps) {
         muted
         loop
         playsInline
-        preload="auto"
+        preload="metadata"
         aria-label="ClipForge preview video"
       />
 
@@ -94,12 +98,13 @@ export function ShowcaseVideoPlayer({ className }: ShowcaseVideoPlayerProps) {
       <div className="absolute inset-x-3 bottom-3 z-10">
         <div className="h-1 overflow-hidden rounded-full bg-white/25">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#a78bfa] to-[#3b82f6] transition-[width] duration-150"
-            style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}
+            ref={progressRef}
+            className="h-full rounded-full bg-gradient-to-r from-[#a78bfa] to-[#3b82f6]"
+            style={{ width: "0%" }}
           />
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-white/85">
-          <span>{current}</span>
+          <span ref={currentRef}>00:00</span>
           <span>1x</span>
           <span>{duration}</span>
         </div>

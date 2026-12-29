@@ -14,7 +14,7 @@ export function Logo({ className, href = "/", tone = "dark" }: LogoProps) {
   return (
     <Link
       href={href}
-      prefetch
+      prefetch={false}
       className={cn(
         "inline-flex items-center gap-2.5 transition-opacity duration-150 hover:opacity-90 active:opacity-80",
         className,

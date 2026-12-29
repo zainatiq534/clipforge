@@ -3,14 +3,17 @@
 import { MoreHorizontal, Play, Settings2, Sparkles, Upload } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { InstagramIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
 type PlatformShowcaseProps = {
   className?: string;
 };
 
-const PLATFORM_PHONE_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792587778/Man_speaking_into_podcast_microp__20261021174359.mp4";
+const PLATFORM_PHONE_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792587778/Man_speaking_into_podcast_microp__20261021174359.mp4",
+  { width: 360 },
+);
 
 function PlatformPhoneVideo({ label }: { label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -36,7 +39,7 @@ function PlatformPhoneVideo({ label }: { label: string }) {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label={label}
     />

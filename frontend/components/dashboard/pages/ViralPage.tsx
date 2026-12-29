@@ -17,9 +17,8 @@ import { VideoThumb } from "@/components/dashboard/VideoThumb";
 import { GradientButton } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import {
-  loadDashboardBundle,
-  peekDashboardCache,
-  peekDashboardCacheStale,
+  paintStaleDashboardCache,
+  refreshDashboardBundle,
 } from "@/lib/dashboardCache";
 import { softPush } from "@/lib/softNavigate";
 import {
@@ -56,45 +55,35 @@ export function ViralPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async (force = false) => {
-    const warm = peekDashboardCacheStale();
-    const fresh = peekDashboardCache();
-    if (!force && warm) {
-      setClips(warm.clips);
-      setUploads(warm.uploads);
-      setLoading(false);
-      if (fresh) return;
-      void loadDashboardBundle()
-        .then((bundle) => {
-          setClips(bundle.clips);
-          setUploads(bundle.uploads);
-        })
-        .catch(() => undefined);
-      return;
-    }
-
-    if (!warm) setLoading(true);
-    try {
-      const bundle = await loadDashboardBundle({ force });
+  const applyBundleRows = useCallback(
+    (bundle: { uploads: VideoUpload[]; clips: ViralClip[] }) => {
       setClips(bundle.clips);
       setUploads(bundle.uploads);
-      setError(null);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not load viral scores.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
+
+  const refresh = useCallback(
+    async (force = false) => {
+      if (paintStaleDashboardCache(applyBundleRows)) setLoading(false);
+      else setLoading(true);
+      try {
+        await refreshDashboardBundle({ force, apply: applyBundleRows });
+        setError(null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not load viral scores.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyBundleRows],
+  );
 
   useLayoutEffect(() => {
-    const warm = peekDashboardCacheStale();
-    if (!warm) return;
-    setClips(warm.clips);
-    setUploads(warm.uploads);
-    setLoading(false);
-  }, []);
+    if (paintStaleDashboardCache(applyBundleRows)) setLoading(false);
+  }, [applyBundleRows]);
 
   useEffect(() => {
     void refresh();

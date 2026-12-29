@@ -351,6 +351,21 @@ export async function deleteUpload(id: string) {
   }
 }
 
+/** Delete a single clip. Project/upload storage bytes are unchanged (plan quota stays). */
+export async function deleteClip(clipId: string) {
+  const headers = await authHeader();
+  const API_BASE =
+    process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:4000";
+  const res = await fetch(
+    `${API_BASE}/uploads/clips/${encodeURIComponent(clipId)}`,
+    { method: "DELETE", headers },
+  );
+  if (!res.ok && res.status !== 204) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? `Delete failed (${res.status})`);
+  }
+}
+
 async function postClips(
   path: string,
   body: string,

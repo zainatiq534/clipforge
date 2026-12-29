@@ -11,6 +11,7 @@ import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import {
   createManualClipsForUpload,
   createViralClipsForUpload,
+  deleteClipForUser,
   getPeakWindowForUpload,
   listClipsForUser,
 } from "../services/clipping.js";
@@ -171,6 +172,27 @@ uploadsRouter.get("/clips/recent", async (req: AuthedRequest, res) => {
   } catch (error) {
     console.error("[clips/list]", error);
     res.status(500).json({ error: "Could not list clips." });
+  }
+});
+
+uploadsRouter.delete("/clips/:clipId", async (req: AuthedRequest, res) => {
+  try {
+    const raw = req.params.clipId;
+    const clipId = typeof raw === "string" ? raw : raw[0]!;
+    await deleteClipForUser(clipId, req.uid!);
+    res.status(204).send();
+  } catch (error) {
+    const status =
+      typeof error === "object" &&
+      error &&
+      "status" in error &&
+      typeof (error as { status: unknown }).status === "number"
+        ? (error as { status: number }).status
+        : 500;
+    console.error("[clips/delete]", error);
+    res.status(status).json({
+      error: error instanceof Error ? error.message : "Could not delete clip.",
+    });
   }
 });
 

@@ -12,13 +12,18 @@ import {
 } from "@/components/icons";
 import { StartCreatingClipsButton } from "@/components/marketing/StartCreatingClipsButton";
 import { Icon } from "@/components/ui/Icon";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const PUBLISH_STRIP_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792583481/Man_speaking_into_microphone_20261021164533.mp4";
+const PUBLISH_STRIP_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792583481/Man_speaking_into_microphone_20261021164533.mp4",
+  { width: 360 },
+);
 
-const EDITOR_PREVIEW_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792751323/Man_speaking_into_microphone_20261023152159.mp4";
+const EDITOR_PREVIEW_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792751323/Man_speaking_into_microphone_20261023152159.mp4",
+  { width: 720 },
+);
 
 function useMutedAutoplay(ref: RefObject<HTMLVideoElement | null>) {
   useEffect(() => {
@@ -47,7 +52,7 @@ function EditorPreviewVideo() {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label="Editor clip preview"
     />
@@ -67,7 +72,7 @@ function PublishPhoneVideo() {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label="Ready to publish clip preview"
     />

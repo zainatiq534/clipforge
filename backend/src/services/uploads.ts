@@ -81,23 +81,9 @@ export async function listUploadsForUser(uid: string, limit = 20) {
     .get();
 
   const all = snap.docs.map((doc) => doc.data() as VideoUpload);
-  const orphans = all.filter(isOrphanUpload);
+  // Hide incomplete leftovers. Do not cascade-delete on the list path —
+  // that made every dashboard page open wait on R2 + Firestore deletes.
   const keep = all.filter((u) => !isOrphanUpload(u));
-
-  // Best-effort purge of cancelled/failed leftovers (e.g. Failed · 0 KB).
-  void Promise.all(
-    orphans.map(async (upload) => {
-      try {
-        await deleteUploadRecord(upload.id, uid);
-      } catch (error) {
-        console.warn(
-          "[uploads/list] orphan cleanup skipped",
-          upload.id,
-          error instanceof Error ? error.message : error,
-        );
-      }
-    }),
-  ).catch(() => undefined);
 
   return keep
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -202,10 +188,43 @@ export async function purgeUploadSource(id: string, uid: string) {
   } satisfies VideoUpload;
 }
 
+function clipObjectKey(folder: string, clipId: string) {
+  const cleanFolder = folder.replace(/^\/+|\/+$/g, "") || "clipforge";
+  return `${cleanFolder}/clips/${clipId}.mp4`;
+}
+
+/**
+ * Deletes the upload + all of its clips (Firestore + R2).
+ * Storage quota is recomputed from remaining upload bytes — this only frees
+ * this project's bytes, it does not wipe the user's plan quota.
+ */
 export async function deleteUploadRecord(id: string, uid: string) {
   const existing = await getUploadForUser(id, uid);
   if (!existing) {
     throw Object.assign(new Error("Upload not found"), { status: 404 });
+  }
+
+  const clipsSnap = await db
+    .collection("clips")
+    .where("uploadId", "==", id)
+    .get();
+
+  const owned = clipsSnap.docs.filter((d) => d.data()?.uid === uid);
+  for (const doc of owned) {
+    await deleteR2Object(clipObjectKey(existing.folder, doc.id)).catch(
+      (error) => {
+        console.warn("[uploads/delete] R2 clip delete skipped", doc.id, error);
+      },
+    );
+  }
+
+  // Firestore batches max 500 ops
+  for (let i = 0; i < owned.length; i += 450) {
+    const batch = db.batch();
+    for (const doc of owned.slice(i, i + 450)) {
+      batch.delete(doc.ref);
+    }
+    await batch.commit();
   }
 
   const key = sourceObjectKey(existing);

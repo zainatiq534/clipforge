@@ -1,9 +1,23 @@
 import type { Metadata } from "next";
-import { FullyCustomizable } from "@/components/how-it-works/FullyCustomizable";
+import dynamic from "next/dynamic";
 import { HowItWorksHero } from "@/components/how-it-works/HowItWorksHero";
-import { PublishAnywhere } from "@/components/how-it-works/PublishAnywhere";
-import { SmartAiAnalysis } from "@/components/how-it-works/SmartAiAnalysis";
 import { HowItWorks } from "@/components/home/HowItWorks";
+
+const FullyCustomizable = dynamic(() =>
+  import("@/components/how-it-works/FullyCustomizable").then(
+    (m) => m.FullyCustomizable,
+  ),
+);
+const SmartAiAnalysis = dynamic(() =>
+  import("@/components/how-it-works/SmartAiAnalysis").then(
+    (m) => m.SmartAiAnalysis,
+  ),
+);
+const PublishAnywhere = dynamic(() =>
+  import("@/components/how-it-works/PublishAnywhere").then(
+    (m) => m.PublishAnywhere,
+  ),
+);
 
 export const metadata: Metadata = {
   title: "How It Works — ClipForge",

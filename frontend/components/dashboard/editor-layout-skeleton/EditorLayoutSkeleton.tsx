@@ -4,10 +4,12 @@ import type { CSSProperties, ReactNode } from "react";
 import "./editor-layout.css";
 
 export type EditorLayoutSkeletonProps = {
-  /** Top bar left */
+  /** Top bar left — omit with headerRight to hide the header row */
   title?: ReactNode;
   /** Top bar right (export, user, shorts…) */
   headerRight?: ReactNode;
+  /** When false, skips the top header row so work starts higher */
+  showHeader?: boolean;
   /** Horizontal mode tabs row */
   modeTabs?: ReactNode;
   /** Left work stack (caption list / packs / tools) */
@@ -38,8 +40,9 @@ export type EditorLayoutSkeletonProps = {
  * ClipForge light colors live in editor-layout.css.
  */
 export function EditorLayoutSkeleton({
-  title = "Clip editor",
+  title,
   headerRight,
+  showHeader = true,
   modeTabs,
   work,
   inspector,
@@ -50,16 +53,18 @@ export function EditorLayoutSkeleton({
   timeline,
   timelineH = 200,
   inspectorW = 280,
-  previewW = 420,
+  previewW = 340,
   landscape = false,
   className,
 }: EditorLayoutSkeletonProps) {
   const withInspector = Boolean(showInspector && inspector);
   const withTabs = Boolean(modeTabs);
+  const withHeader = Boolean(showHeader && (title != null || headerRight != null));
   return (
     <div
       className={[
         "editor-shell",
+        withHeader ? "" : "no-header",
         withTabs ? "has-tabs" : "",
         withInspector ? "has-inspector" : "",
         className,
@@ -74,10 +79,14 @@ export function EditorLayoutSkeleton({
         } as CSSProperties
       }
     >
-      <header className="editor-header">
-        <div className="min-w-0 shrink-0">{title}</div>
-        <div className="editor-header-right">{headerRight}</div>
-      </header>
+      {withHeader ? (
+        <header className="editor-header">
+          {title != null ? (
+            <div className="min-w-0 shrink-0">{title}</div>
+          ) : null}
+          <div className="editor-header-right">{headerRight}</div>
+        </header>
+      ) : null}
 
       {modeTabs ? (
         <div className="editor-mode-tabs-wrap">

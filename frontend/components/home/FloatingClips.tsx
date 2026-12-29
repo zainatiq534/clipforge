@@ -4,13 +4,17 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Play } from "lucide-react";
 import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { TikTokIcon } from "@/components/icons/TikTokIcon";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-/** Original Cloudinary encodes — no extra compression for max quality. */
-const INSTAGRAM_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792495799/Man_speaking_into_microphone_20261020161903.mp4";
-const TIKTOK_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792495786/Man_speaking_into_microphone_20261020162259.mp4";
+const INSTAGRAM_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792495799/Man_speaking_into_microphone_20261020161903.mp4",
+  { width: 360 },
+);
+const TIKTOK_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792495786/Man_speaking_into_microphone_20261020162259.mp4",
+  { width: 360 },
+);
 
 type FloatingClipsProps = {
   className?: string;
@@ -152,7 +156,7 @@ function AutoPlayClip({ videoSrc }: { videoSrc: string }) {
       loop
       muted
       playsInline
-      preload="auto"
+      preload="metadata"
       disablePictureInPicture
       controls={false}
       tabIndex={-1}

@@ -190,7 +190,7 @@ export function FAQ({ className }: FAQProps) {
 
               <Link
                 href="/contact"
-                prefetch
+                prefetch={false}
                 className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#8b5cf6] via-[#7c3aed] to-[#6d28d9] px-4 font-sans text-sm font-semibold text-white shadow-[0_10px_28px_rgba(124,58,237,0.35)] transition-brightness hover:brightness-110 sm:h-[3.15rem] sm:text-[0.95rem]"
               >
                 <Headphones className="h-4 w-4 shrink-0" strokeWidth={2.25} />

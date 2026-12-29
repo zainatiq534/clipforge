@@ -95,7 +95,7 @@ export function Button({
   if (href) {
     if (isInternalHref(href)) {
       return (
-        <Link href={href} prefetch className={classes} onClick={onClick}>
+        <Link href={href} prefetch={false} className={classes} onClick={onClick}>
           {content}
         </Link>
       );

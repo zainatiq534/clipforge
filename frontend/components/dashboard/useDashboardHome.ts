@@ -169,10 +169,7 @@ export function useDashboardHome(): DashboardHomeData {
 
   useEffect(() => {
     const auth = getFirebaseAuth();
-    // Paint from session immediately, then sync
-    if (auth.currentUser) {
-      void refresh(false);
-    }
+    // onAuthStateChanged fires immediately with the current user — avoid a double fetch.
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       if (!nextUser) {
         setUser(null);

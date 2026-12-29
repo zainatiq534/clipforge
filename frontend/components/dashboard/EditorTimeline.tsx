@@ -67,9 +67,10 @@ type EditorTimelineProps = {
   className?: string;
 };
 
-const MIN_ZOOM = 2;
+const MIN_ZOOM = 1;
 const MAX_ZOOM = 28;
-const DEFAULT_ZOOM = 8;
+/** 1x = full clip fits in the visible timeline */
+const DEFAULT_ZOOM = 1;
 const DEFAULT_TEXT_LEN = 2.5;
 const MIN_BLOCK_SEC = 0.4;
 
@@ -148,9 +149,10 @@ export function EditorTimeline({
   } | null>(null);
 
   const safeDuration = Math.max(0.1, durationSec);
+  // Fewer tiles at 1x so each frame is wide enough to read; denser when zoomed in
   const frameCount = Math.min(
-    240,
-    Math.max(24, Math.round(safeDuration * (4 + zoom * 0.55))),
+    48,
+    Math.max(10, Math.round(10 + zoom * 2.5 + safeDuration * 0.12)),
   );
 
   const useCanvasStrip = Boolean(
@@ -166,8 +168,8 @@ export function EditorTimeline({
     mediaUrl: useCanvasStrip ? undefined : mediaUrl,
     sourceOffsetSec:
       cloudName && cloudName !== "r2" ? sourceOffsetSec : 0,
-    width: 120,
-    height: 68,
+    width: 160,
+    height: 90,
   });
 
   const tickCount = Math.min(64, Math.max(8, Math.round(6 + zoom * 1.8)));
@@ -476,14 +478,14 @@ export function EditorTimeline({
             }}
           >
             <span className="flex gap-0.5">
-              <span className="h-4 w-0.5 rounded-full bg-white" />
-              <span className="h-4 w-0.5 rounded-full bg-white" />
+              <span className="h-2.5 w-0.5 rounded-full bg-white" />
+              <span className="h-2.5 w-0.5 rounded-full bg-white" />
             </span>
           </button>
 
           {/* Body — drag to move along the track */}
           <div
-            className="absolute inset-y-0 right-3 left-3 cursor-grab truncate px-0.5 leading-[30px] active:cursor-grabbing"
+            className="absolute inset-y-0 right-3 left-3 flex cursor-grab items-center truncate px-0.5 text-[10px] leading-none active:cursor-grabbing"
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -507,8 +509,8 @@ export function EditorTimeline({
             }}
           >
             <span className="flex gap-0.5">
-              <span className="h-4 w-0.5 rounded-full bg-white" />
-              <span className="h-4 w-0.5 rounded-full bg-white" />
+              <span className="h-2.5 w-0.5 rounded-full bg-white" />
+              <span className="h-2.5 w-0.5 rounded-full bg-white" />
             </span>
           </button>
 
@@ -530,7 +532,7 @@ export function EditorTimeline({
       );
     });
 
-  const filmH = embedded ? 40 : 52;
+  const filmH = embedded ? 56 : 80;
 
   const btn = dark
     ? "inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-[#17171a] text-[#a0a0a8] transition duration-150 hover:text-[#f2f2f3] disabled:opacity-40"
@@ -693,7 +695,7 @@ export function EditorTimeline({
             aria-label="Fit timeline"
             title="Fit"
             className={btn}
-            onClick={() => setZoomAroundCursor(DEFAULT_ZOOM)}
+            onClick={() => setZoomAroundCursor(MIN_ZOOM)}
           >
             <StretchHorizontal className="h-3.5 w-3.5" />
           </button>
@@ -720,7 +722,7 @@ export function EditorTimeline({
         >
           <div
             className={cn(
-              "flex h-9 items-center px-2 font-sans text-[10px] font-bold tracking-wide uppercase",
+              "flex h-6 items-center px-2 font-sans text-[10px] font-bold tracking-wide uppercase",
               dark ? "text-[#6c6c74]" : "text-[#7c3aed]",
             )}
           >
@@ -728,7 +730,7 @@ export function EditorTimeline({
           </div>
           <div
             className={cn(
-              "flex h-11 items-center px-2 font-sans text-[10px] font-bold tracking-wide uppercase",
+              "flex h-7 items-center px-2 font-sans text-[10px] font-bold tracking-wide uppercase",
               dark ? "text-[#6c6c74]" : "text-[#7c3aed]",
             )}
           >
@@ -814,14 +816,14 @@ export function EditorTimeline({
                 }}
                 onDrop={handleTextDrop}
                 className={cn(
-                  "relative h-9 overflow-hidden rounded-[10px] ring-1 transition duration-150",
+                  "relative h-6 overflow-hidden rounded-[8px] ring-1 transition duration-150",
                   dragOverText
                     ? "bg-[#ddd6fe] ring-2 ring-[#8b5cf6]"
                     : "bg-[#f5f3ff] ring-[#ddd6fe]",
                 )}
               >
                 {textBlocks.length === 0 && !dragOverText ? (
-                  <p className="pointer-events-none absolute inset-0 flex items-center justify-center border border-dashed border-transparent font-sans text-[11px] text-[#8b7aa8]">
+                  <p className="pointer-events-none absolute inset-0 flex items-center justify-center border border-dashed border-transparent font-sans text-[10px] text-[#8b7aa8]">
                     Add text
                   </p>
                 ) : null}
@@ -848,7 +850,7 @@ export function EditorTimeline({
                 ref={captionTrackRef}
                 data-caption-track
                 className={cn(
-                  "relative h-11 overflow-hidden rounded-[10px] ring-1",
+                  "relative h-7 overflow-hidden rounded-[8px] ring-1",
                   captionBlocks.length
                     ? "bg-[#eef2ff] ring-[#c7d2fe]"
                     : "bg-[#f5f3ff] ring-[#ddd6fe]",
@@ -860,11 +862,11 @@ export function EditorTimeline({
                 }}
               >
                 {captionBlocks.length === 0 ? (
-                  <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-sans text-[11px] font-semibold text-[#6d28d9]">
+                  <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-2 font-sans text-[10px] font-semibold text-[#6d28d9]">
                     {generatingCaptions
-                      ? "Transcribing audio…"
+                      ? "Transcribing…"
                       : onGenerateCaptions
-                        ? "Click to generate captions on this track"
+                        ? "Click to generate captions"
                         : "Generate captions"}
                   </p>
                 ) : null}
@@ -882,7 +884,7 @@ export function EditorTimeline({
                   <VideoFilmstrip
                     mediaUrl={mediaUrl}
                     durationSec={safeDuration}
-                    frameCount={Math.min(40, frameCount)}
+                    frameCount={frameCount}
                   />
                 ) : (
                   <div className="pointer-events-none absolute inset-0 flex">

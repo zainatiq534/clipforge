@@ -136,7 +136,7 @@ function FooterColumn({
           <li key={link.label} className="overflow-visible">
             <Link
               href={link.href}
-              prefetch
+              prefetch={false}
               className="cf-icon-popup inline-block rounded-md px-1.5 py-0.5 font-sans text-sm text-white/85 hover:text-white"
             >
               {link.label}

@@ -138,7 +138,6 @@ function FeatureCard({ title, description, iconSrc }: FeatureCardProps) {
           src={iconSrc}
           alt=""
           fill
-          quality={100}
           sizes="44px"
           className="object-cover object-center"
         />

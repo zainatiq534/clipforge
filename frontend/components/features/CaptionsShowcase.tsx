@@ -9,10 +9,13 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const CAPTIONS_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792587778/Man_speaking_into_podcast_microp__20261021174359.mp4";
+const CAPTIONS_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792587778/Man_speaking_into_podcast_microp__20261021174359.mp4",
+  { width: 480 },
+);
 
 function CaptionsPreviewVideo() {
   const ref = useRef<HTMLVideoElement>(null);
@@ -38,7 +41,7 @@ function CaptionsPreviewVideo() {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label="ClipForge captions preview"
     />

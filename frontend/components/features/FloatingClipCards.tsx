@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import { InstagramIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
 import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
@@ -23,7 +20,7 @@ const clips: Clip[] = [
     y: 8,
     videoSrc: cloudinaryHqVideo(
       "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792498617/Bearded_man_speaking_to_camera_20261020171424.mp4",
-      { width: 1080 },
+      { width: 360 },
     ),
   },
   {
@@ -34,7 +31,7 @@ const clips: Clip[] = [
     y: -4,
     videoSrc: cloudinaryHqVideo(
       "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792498610/Man_speaking_to_camera_20261020171432.mp4",
-      { width: 1080 },
+      { width: 360 },
     ),
   },
   {
@@ -45,7 +42,7 @@ const clips: Clip[] = [
     y: 12,
     videoSrc: cloudinaryHqVideo(
       "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792498594/Bearded_man_talking_in_video_20261020171439.mp4",
-      { width: 1080 },
+      { width: 360 },
     ),
   },
 ];
@@ -63,23 +60,14 @@ export function FloatingClipCards({ className }: FloatingClipCardsProps) {
         className,
       )}
     >
-      {clips.map((clip, index) => (
-        <motion.div
+      {clips.map((clip) => (
+        <div
           key={clip.caption}
           className={cn(
             "cf-media-popup relative w-[104px] shrink-0 overflow-hidden rounded-[18px] border-2 border-[#c4b5fd]/80 sm:w-[128px]",
             "aspect-[9/16] shadow-[0_0_22px_rgba(139,92,246,0.4),0_18px_48px_rgba(5,8,20,0.55)]",
           )}
-          style={{ rotate: clip.rotate }}
-          initial={{ opacity: 0, y: 80 + clip.y }}
-          whileInView={{ opacity: 1, y: clip.y }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{
-            type: "spring",
-            stiffness: 120,
-            damping: 18,
-            delay: 0.1 + index * 0.12,
-          }}
+          style={{ transform: `translateY(${clip.y}px) rotate(${clip.rotate}deg)` }}
         >
           <video
             className="absolute inset-0 h-full w-full object-cover object-[50%_18%] [transform:translateZ(0)]"
@@ -88,7 +76,7 @@ export function FloatingClipCards({ className }: FloatingClipCardsProps) {
             muted
             loop
             playsInline
-            preload="auto"
+            preload="metadata"
             aria-label={clip.caption}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050814]/88 via-[#050814]/18 to-transparent" />
@@ -101,7 +89,7 @@ export function FloatingClipCards({ className }: FloatingClipCardsProps) {
             </p>
             <p className="mt-1 text-[9px] font-medium text-white/75">{clip.views}</p>
           </div>
-        </motion.div>
+        </div>
       ))}
     </div>
   );

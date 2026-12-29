@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, CircleAlert, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -83,14 +82,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         aria-relevant="additions"
       >
-        <AnimatePresence initial={false}>
-          {items.map((item) => (
-            <motion.div
+        {items.map((item) => (
+            <div
               key={item.id}
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              transition={{ duration: 0.2 }}
               className={cn(
                 "pointer-events-auto w-full max-w-[360px] overflow-hidden rounded-2xl border bg-white shadow-[0_18px_40px_rgba(40,20,70,0.14)]",
                 item.tone === "error" && "border-[#ffd0db]",
@@ -133,9 +127,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <X className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
               </div>
-            </motion.div>
+            </div>
           ))}
-        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

@@ -45,10 +45,7 @@ import {
   filterTextStylePacks,
   getTextStylePack,
 } from "@/lib/textStyles";
-import {
-  exportCompositedClip,
-  type ExportTextLayer,
-} from "@/lib/exportCompositedClip";
+import type { ExportTextLayer } from "@/lib/exportCompositedClip";
 import {
   EDITOR_CLIPS_KEY,
   downloadClipToDevice,
@@ -413,6 +410,9 @@ export function EditorPage() {
       setSelectedBlockId(null);
 
       try {
+        const { exportCompositedClip } = await import(
+          "@/lib/exportCompositedClip"
+        );
         await exportCompositedClip({
           videoUrl: active.clipUrl,
           fileName: label,
@@ -466,7 +466,7 @@ export function EditorPage() {
     }
     setGenerating(true);
     setCaptionError(null);
-    setActiveTool("captions");
+    setActivePanel("captions");
     try {
       const { captions: lines } = await generateEnglishCaptions(active.clipUrl);
       if (!lines.length) {
@@ -522,7 +522,7 @@ export function EditorPage() {
       pushHistory();
       setCaptions(packed);
       setCaptionsVisible(true);
-      setActiveTool("captions");
+      setActivePanel("captions");
       setSelectedBlockId(packed[0]?.id ?? null);
       setCurrentTime(0);
       if (videoRef.current) {
@@ -571,7 +571,7 @@ export function EditorPage() {
     // Replace previous text — only the newest style stays on screen
     setTextOverlays([overlay]);
     setSelectedBlockId(overlay.id);
-    setActiveTool("text");
+    setActivePanel("text");
   };
 
   const updateOverlayTransform = (
@@ -685,13 +685,13 @@ export function EditorPage() {
     videoRef.current?.pause();
     const cap = captions.find((c) => c.id === id);
     if (cap) {
-      setActiveTool("captions");
+      setActivePanel("captions");
       onSeek(cap.startSec + 0.05);
       return;
     }
     const txt = textOverlays.find((t) => t.id === id);
     if (txt) {
-      setActiveTool("text");
+      setActivePanel("text");
       onSeek(txt.startSec + 0.05);
     }
   };
@@ -783,60 +783,56 @@ export function EditorPage() {
   return (
     <EditorLayoutSkeleton
       landscape={!vertical}
-      title={
-        <div className="min-w-0">
-          <p className="ed-panel-label">Studio</p>
-          <h1 className="truncate font-sans text-[15px] font-bold text-[var(--ed-text-1)]">
-            Clip editor
-          </h1>
-        </div>
-      }
-      headerRight={
-        <>
-          <div className="editor-short-chips" role="tablist" aria-label="Shorts">
-            {clipCards.map((clip, index) => {
-              const selected = active?.id === clip.id;
-              return (
-                <button
-                  key={clip.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => {
-                    if ("clipUrl" in clip && clip.clipUrl) selectClip(clip.id);
-                  }}
-                  className={cn(
-                    "editor-short-chip font-sans",
-                    selected && "is-active",
-                  )}
-                >
-                  Short {index + 1}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <GradientButton
-              size="sm"
-              disabled={exporting || !active?.clipUrl}
-              onClick={() => void exportClip()}
-              title={`Export as ${RATIO_LABEL[draftRatio || appliedRatio]} with captions/text`}
-            >
-              {exporting
-                ? `Exporting ${exportProgress || 1}%…`
-                : "Export clip"}
-            </GradientButton>
-            {exportError ? (
-              <p className="max-w-[14rem] text-right font-sans text-[10px] font-medium text-red-600">
-                {exportError}
-              </p>
-            ) : null}
-          </div>
-        </>
-      }
+      showHeader={false}
       work={
         <>
-          <div className="shrink-0 border-b border-[var(--ed-line)] px-2.5 py-1.5">
+          <div className="shrink-0 space-y-1.5 border-b border-[var(--ed-line)] px-2.5 py-1.5">
+            <div className="flex items-center gap-2">
+              <div
+                className="editor-short-chips min-w-0 flex-1"
+                role="tablist"
+                aria-label="Shorts"
+              >
+                {clipCards.map((clip, index) => {
+                  const selected = active?.id === clip.id;
+                  return (
+                    <button
+                      key={clip.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        if ("clipUrl" in clip && clip.clipUrl)
+                          selectClip(clip.id);
+                      }}
+                      className={cn(
+                        "editor-short-chip font-sans",
+                        selected && "is-active",
+                      )}
+                    >
+                      Short {index + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex shrink-0 flex-col items-end">
+                <GradientButton
+                  size="sm"
+                  disabled={exporting || !active?.clipUrl}
+                  onClick={() => void exportClip()}
+                  title={`Export as ${RATIO_LABEL[draftRatio || appliedRatio]} with captions/text`}
+                >
+                  {exporting
+                    ? `Exporting ${exportProgress || 1}%…`
+                    : "Export"}
+                </GradientButton>
+                {exportError ? (
+                  <p className="mt-0.5 max-w-[9rem] text-right font-sans text-[9px] font-medium text-red-600">
+                    {exportError}
+                  </p>
+                ) : null}
+              </div>
+            </div>
             <div
               className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--ed-raised)] p-0.5"
               role="tablist"
@@ -1237,7 +1233,7 @@ export function EditorPage() {
                 }}
                 onSelect={() => {
                   setSelectedBlockId(liveText.id);
-                  setActiveTool("text");
+                  setActivePanel("text");
                 }}
                 onTransformStart={pushHistory}
                 onTransform={(next) =>
@@ -1270,7 +1266,7 @@ export function EditorPage() {
                 }}
                 onSelect={() => {
                   setSelectedBlockId(overlayCaption.id);
-                  setActiveTool("captions");
+                  setActivePanel("captions");
                 }}
                 onTransformStart={pushHistory}
                 onTransform={(next) =>

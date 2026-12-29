@@ -1,18 +1,28 @@
 import { Check } from "lucide-react";
-import { BeforeAfterDemo } from "@/components/home/BeforeAfterDemo";
-import { FAQ } from "@/components/home/FAQ";
+import dynamic from "next/dynamic";
 import { FloatingClips } from "@/components/home/FloatingClips";
 import { Hero } from "@/components/home/Hero";
 import { HowItWorks } from "@/components/home/HowItWorks";
-import { Pricing } from "@/components/home/Pricing";
-import { Testimonials } from "@/components/home/Testimonials";
 import { TrustedBy } from "@/components/home/TrustedBy";
 import { UploadFilesPill } from "@/components/home/UploadFilesPill";
 import { Badge } from "@/components/ui/Badge";
 import { BackgroundImage } from "@/components/ui/Image";
 import { Reveal } from "@/components/ui/Reveal";
 import { cn } from "@/lib/cn";
-import { FeaturesHome } from "@/components/home/FeaturesHome";
+
+const FeaturesHome = dynamic(() =>
+  import("@/components/home/FeaturesHome").then((m) => m.FeaturesHome),
+);
+const BeforeAfterDemo = dynamic(() =>
+  import("@/components/home/BeforeAfterDemo").then((m) => m.BeforeAfterDemo),
+);
+const Testimonials = dynamic(() =>
+  import("@/components/home/Testimonials").then((m) => m.Testimonials),
+);
+const Pricing = dynamic(() =>
+  import("@/components/home/Pricing").then((m) => m.Pricing),
+);
+const FAQ = dynamic(() => import("@/components/home/FAQ").then((m) => m.FAQ));
 
 const trustItems = [
   "No credit card required",

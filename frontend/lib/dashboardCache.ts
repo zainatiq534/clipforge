@@ -90,6 +90,35 @@ export function patchDashboardCache(
   writeSessionCache(cache);
 }
 
+/** Paint remembered dashboard data. Returns false when nothing is cached. */
+export function paintStaleDashboardCache(
+  apply: (bundle: DashboardBundle) => void,
+): boolean {
+  const warm = peekDashboardCacheStale();
+  if (!warm) return false;
+  apply(warm);
+  return true;
+}
+
+/**
+ * Instant cache paint, then network only when needed.
+ * Fresh TTL hits skip the network. Stale hits paint now and revalidate in the background.
+ */
+export async function refreshDashboardBundle(options: {
+  force?: boolean;
+  apply: (bundle: DashboardBundle) => void;
+}): Promise<void> {
+  const force = options.force === true;
+  if (!force && paintStaleDashboardCache(options.apply)) {
+    if (peekDashboardCache()) return;
+    void loadDashboardBundle()
+      .then(options.apply)
+      .catch(() => undefined);
+    return;
+  }
+  options.apply(await loadDashboardBundle({ force }));
+}
+
 /** Shared uploads/clips/profile fetch — deduped across dashboard routes. */
 export async function loadDashboardBundle(options?: {
   force?: boolean;

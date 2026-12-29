@@ -20,10 +20,13 @@ import {
   Zap,
 } from "lucide-react";
 import { AppImage } from "@/components/ui/Image";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const FEATURES_DEMO_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792503825/Woman_pointing_finger_upward_spe__20261020184321.mp4";
+const FEATURES_DEMO_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792503825/Woman_pointing_finger_upward_spe__20261020184321.mp4",
+  { width: 720 },
+);
 
 type FeaturesProductMockupProps = {
   className?: string;
@@ -60,7 +63,6 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
     video.volume = 0;
 
     let inView = false;
-    let frameId = 0;
 
     const tryPlay = () => {
       if (!inView) return;
@@ -69,35 +71,15 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
       void video.play().catch(() => {});
     };
 
-    // Smooth playhead: sample every frame instead of sparse timeupdate events
-    const tick = () => {
-      setCurrentTime(video.currentTime);
-      frameId = requestAnimationFrame(tick);
-    };
-
-    const startTick = () => {
-      cancelAnimationFrame(frameId);
-      frameId = requestAnimationFrame(tick);
-    };
-
-    const stopTick = () => {
-      cancelAnimationFrame(frameId);
-    };
-
+    const onTime = () => setCurrentTime(video.currentTime);
     const onMeta = () => setDuration(video.duration || 0);
-    const onPlay = () => startTick();
-    const onPause = () => {
-      stopTick();
-      setCurrentTime(video.currentTime);
-    };
 
     video.addEventListener("loadedmetadata", onMeta);
     video.addEventListener("durationchange", onMeta);
     video.addEventListener("canplay", tryPlay);
-    video.addEventListener("play", onPlay);
-    video.addEventListener("pause", onPause);
-    video.addEventListener("seeking", () => setCurrentTime(video.currentTime));
-    video.addEventListener("seeked", () => setCurrentTime(video.currentTime));
+    video.addEventListener("timeupdate", onTime);
+    video.addEventListener("seeking", onTime);
+    video.addEventListener("seeked", onTime);
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -112,16 +94,15 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
     );
 
     observer.observe(video);
-    if (!video.paused) startTick();
 
     return () => {
-      stopTick();
       observer.disconnect();
       video.removeEventListener("loadedmetadata", onMeta);
       video.removeEventListener("durationchange", onMeta);
       video.removeEventListener("canplay", tryPlay);
-      video.removeEventListener("play", onPlay);
-      video.removeEventListener("pause", onPause);
+      video.removeEventListener("timeupdate", onTime);
+      video.removeEventListener("seeking", onTime);
+      video.removeEventListener("seeked", onTime);
     };
   }, []);
 
@@ -186,7 +167,7 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
               muted
               loop
               playsInline
-              preload="auto"
+              preload="metadata"
               controls={false}
             />
 
@@ -250,7 +231,6 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
                         src={`/features-thumb-${i}.jpg`}
                         alt=""
                         fill
-                        quality={100}
                         sizes="120px"
                         className="object-cover object-center"
                       />

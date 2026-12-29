@@ -3,10 +3,13 @@
 import { useEffect, useRef } from "react";
 import { Download, Sparkles } from "lucide-react";
 import { AppImage } from "@/components/ui/Image";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const HERO_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792500586/Man_speaking_into_microphone_20261020174816.mp4";
+const HERO_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792500586/Man_speaking_into_microphone_20261020174816.mp4",
+  { width: 720 },
+);
 
 const generatedClips = [
   { src: "/hiw-man-0.jpg", time: "0:32" },
@@ -153,7 +156,7 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
                   muted
                   loop
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   controls={false}
                   aria-label="Long podcast video being clipped"
                 />
@@ -190,7 +193,7 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
                     src={src}
                     alt=""
                     fill
-                    quality={100}
+                    quality={75}
                     sizes="(max-width: 640px) 28vw, 180px"
                     className="object-cover object-[50%_22%]"
                   />
@@ -224,7 +227,6 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
                       src={clip.src}
                       alt=""
                       fill
-                      quality={100}
                       sizes="120px"
                       className="object-cover object-[50%_22%]"
                     />

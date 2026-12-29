@@ -220,7 +220,7 @@ export function AboutPage() {
             <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
                 href="/signup"
-                prefetch
+                prefetch={false}
                 className="inline-flex h-12 items-center gap-2 rounded-[16px] bg-gradient-to-r from-[#8b5cf6] via-[#7c3aed] to-[#6d28d9] px-6 font-sans text-sm font-semibold text-white shadow-[0_12px_32px_rgba(124,58,237,0.35)] transition hover:brightness-110"
               >
                 Get started free
@@ -228,7 +228,7 @@ export function AboutPage() {
               </Link>
               <Link
                 href="/contact"
-                prefetch
+                prefetch={false}
                 className="inline-flex h-12 items-center gap-2 rounded-[16px] bg-[#f5f3ff] px-6 font-sans text-sm font-semibold text-[#5b21b6] ring-1 ring-[#ddd6fe] transition hover:bg-[#ede9fe]"
               >
                 Contact the team

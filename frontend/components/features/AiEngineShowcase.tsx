@@ -3,10 +3,13 @@
 import { Clock, Expand, Eye, Layers, Mic, Play, Video } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { InstagramIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const LONG_VIDEO_SRC =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792583481/Man_speaking_into_microphone_20261021164533.mp4";
+const LONG_VIDEO_SRC = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792583481/Man_speaking_into_microphone_20261021164533.mp4",
+  { width: 720 },
+);
 
 function LongVideoPreview() {
   const ref = useRef<HTMLVideoElement>(null);
@@ -32,7 +35,7 @@ function LongVideoPreview() {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label="Long video input preview"
     />

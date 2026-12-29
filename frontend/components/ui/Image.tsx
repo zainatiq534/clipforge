@@ -13,7 +13,7 @@ export type AppImageProps = Omit<NextImageProps, "alt"> & {
 export function AppImage({
   alt = "",
   className,
-  quality = 100,
+  quality = 75,
   ...props
 }: AppImageProps) {
   return (

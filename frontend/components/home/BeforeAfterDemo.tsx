@@ -11,14 +11,16 @@ import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/ui/Reveal";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Typography } from "@/components/ui/Typography";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-/** Original Cloudinary encodes — no extra compression for max quality. */
 const clips = [
   {
     platform: "tiktok" as const,
-    videoSrc:
+    videoSrc: cloudinaryHqVideo(
       "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792498617/Bearded_man_speaking_to_camera_20261020171424.mp4",
+      { width: 480 },
+    ),
     viewsOverlay: "1.2M",
     duration: "0:38",
     title: "The Mindset Shift",
@@ -28,8 +30,10 @@ const clips = [
   },
   {
     platform: "youtube" as const,
-    videoSrc:
+    videoSrc: cloudinaryHqVideo(
       "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792498610/Man_speaking_to_camera_20261020171432.mp4",
+      { width: 480 },
+    ),
     viewsOverlay: "892K",
     duration: "0:52",
     title: "Top 3 Tools",
@@ -39,8 +43,10 @@ const clips = [
   },
   {
     platform: "instagram" as const,
-    videoSrc:
+    videoSrc: cloudinaryHqVideo(
       "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792498594/Bearded_man_talking_in_video_20261020171439.mp4",
+      { width: 480 },
+    ),
     viewsOverlay: "643K",
     duration: "0:41",
     title: "Game Changing Tip",
@@ -135,8 +141,10 @@ export function BeforeAfterDemo({ className }: BeforeAfterDemoProps) {
   );
 }
 
-const ORIGINAL_LONG_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792500586/Man_speaking_into_microphone_20261020174816.mp4";
+const ORIGINAL_LONG_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792500586/Man_speaking_into_microphone_20261020174816.mp4",
+  { width: 960 },
+);
 
 function formatVideoTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -213,7 +221,7 @@ function OriginalVideoCard() {
             className="absolute inset-0 h-full w-full object-cover object-[50%_28%]"
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
             loop
             controls={false}
           />
@@ -569,7 +577,7 @@ function InViewAutoPlayVideo({ videoSrc }: { videoSrc: string }) {
       loop
       muted
       playsInline
-      preload="auto"
+      preload="metadata"
       disablePictureInPicture
       controls={false}
       tabIndex={-1}

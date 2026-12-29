@@ -118,7 +118,6 @@ function TestimonialCard({
             src={imageSrc}
             alt={name}
             fill
-            quality={100}
             sizes="56px"
             className={cn("object-cover", imagePosition)}
           />

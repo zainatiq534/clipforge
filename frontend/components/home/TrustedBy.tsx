@@ -191,7 +191,6 @@ function AudienceCard({ title, description, image, badge }: AudienceCardProps) {
               alt=""
               width={256}
               height={256}
-              quality={100}
               className="h-full w-full object-cover object-center"
             />
           </div>

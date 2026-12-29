@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { DashboardPageFallback } from "@/components/dashboard/DashboardPageFallback";
 import { UploadPage } from "@/components/dashboard/pages/UploadPage";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DashboardPageFallback />}>
       <UploadPage />
     </Suspense>
   );

@@ -1,9 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { DASHBOARD_NAV } from "@/components/dashboard/dashboardNav";
+import { usePathname } from "next/navigation";
 import { DashboardMobileNav } from "@/components/dashboard/DashboardMobileNav";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { cn } from "@/lib/cn";
@@ -14,16 +12,8 @@ type DashboardAppShellProps = {
 
 export function DashboardAppShell({ children }: DashboardAppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const isEditor = Boolean(pathname?.startsWith("/dashboard/editor"));
   const isSettings = Boolean(pathname?.startsWith("/dashboard/settings"));
-
-  // Prefetch sibling routes once — cheap RSC warm, no chunk thrash.
-  useEffect(() => {
-    for (const item of DASHBOARD_NAV) {
-      router.prefetch(item.href);
-    }
-  }, [router]);
 
   return (
     <div

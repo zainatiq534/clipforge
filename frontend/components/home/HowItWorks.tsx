@@ -154,7 +154,6 @@ function StepCard({
           alt=""
           width={320}
           height={320}
-          quality={100}
           sizes="140px"
           className="block h-full w-full object-cover object-center"
         />
@@ -204,7 +203,6 @@ function FlowArrow({ className }: { className?: string }) {
       alt=""
       width={280}
       height={152}
-      quality={100}
       unoptimized
       className={cn(
         "h-5 w-auto max-w-[2.75rem] select-none object-contain xl:h-6 xl:max-w-[3.25rem]",

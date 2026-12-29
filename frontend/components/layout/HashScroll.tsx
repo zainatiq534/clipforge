@@ -19,16 +19,17 @@ export function HashScroll() {
       el.scrollIntoView({ behavior: "auto", block: "start" });
     };
 
-    // After paint / hydration so section layout exists.
+    window.addEventListener("hashchange", scrollToHash);
+    if (!window.location.hash) {
+      return () => window.removeEventListener("hashchange", scrollToHash);
+    }
+
     const t1 = window.setTimeout(scrollToHash, 0);
     const t2 = window.setTimeout(scrollToHash, 120);
-    const t3 = window.setTimeout(scrollToHash, 400);
 
-    window.addEventListener("hashchange", scrollToHash);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      window.clearTimeout(t3);
       window.removeEventListener("hashchange", scrollToHash);
     };
   }, [pathname]);

@@ -1,14 +1,28 @@
 import type { Metadata } from "next";
-import { CaptionsFeature } from "@/components/features/CaptionsFeature";
+import dynamic from "next/dynamic";
 import { Features } from "@/components/features/Features";
 import { FeaturesLightCanvas } from "@/components/features/FeaturesLightCanvas";
 import { FeaturesMotion } from "@/components/features/FeaturesMotion";
-import { AiEngineFeature } from "@/components/features/AiEngineFeature";
-import { EditingExportFeature } from "@/components/features/EditingExportFeature";
-import { PlatformFeature } from "@/components/features/PlatformFeature";
-import { ReframeFeature } from "@/components/features/ReframeFeature";
 import { BackgroundImage } from "@/components/ui/Image";
 import { Typography } from "@/components/ui/Typography";
+
+const CaptionsFeature = dynamic(() =>
+  import("@/components/features/CaptionsFeature").then((m) => m.CaptionsFeature),
+);
+const ReframeFeature = dynamic(() =>
+  import("@/components/features/ReframeFeature").then((m) => m.ReframeFeature),
+);
+const PlatformFeature = dynamic(() =>
+  import("@/components/features/PlatformFeature").then((m) => m.PlatformFeature),
+);
+const AiEngineFeature = dynamic(() =>
+  import("@/components/features/AiEngineFeature").then((m) => m.AiEngineFeature),
+);
+const EditingExportFeature = dynamic(() =>
+  import("@/components/features/EditingExportFeature").then(
+    (m) => m.EditingExportFeature,
+  ),
+);
 
 export const metadata: Metadata = {
   title: "Features — ClipForge",

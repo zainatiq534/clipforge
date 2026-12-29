@@ -3,10 +3,13 @@
 import { useEffect, useRef } from "react";
 import { Play, Scissors, Sparkles } from "lucide-react";
 import { AppImage } from "@/components/ui/Image";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const AI_ANALYSIS_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792995288/Man_speaking_into_studio_microphone_20261026111432.mp4";
+const AI_ANALYSIS_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792995288/Man_speaking_into_studio_microphone_20261026111432.mp4",
+  { width: 720 },
+);
 
 const analysisSteps = [
   "Analyzing video...",
@@ -167,7 +170,7 @@ export function SmartAiAnalysisMockup({ className }: SmartAiAnalysisMockupProps)
                     src="/ai-analysis-brain.png"
                     alt=""
                     fill
-                    quality={100}
+                    quality={75}
                     sizes="32px"
                     className="object-cover object-center"
                   />
@@ -221,7 +224,7 @@ export function SmartAiAnalysisMockup({ className }: SmartAiAnalysisMockupProps)
                 muted
                 loop
                 playsInline
-                preload="auto"
+                preload="metadata"
                 controls={false}
                 aria-label="AI analyzing a long-form video"
               />
@@ -318,7 +321,6 @@ export function SmartAiAnalysisMockup({ className }: SmartAiAnalysisMockupProps)
                       alt={mark.label}
                       fill
                       unoptimized
-                      quality={100}
                       sizes="48px"
                       className="bg-transparent object-contain object-center"
                     />

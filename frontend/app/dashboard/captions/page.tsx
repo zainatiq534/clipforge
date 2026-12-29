@@ -3,7 +3,7 @@ import { CaptionsPage } from "@/components/dashboard/pages/CaptionsPage";
 
 export const metadata: Metadata = {
   title: "Captions — ClipForge",
-  description: "Edit auto-generated captions in ClipForge",
+  description: "Caption styles for ClipForge shorts",
 };
 
 export default function Page() {

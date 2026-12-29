@@ -3,9 +3,15 @@
 @theme inline {
   --color-background: #050814;
   --color-foreground: #f5f3ff;
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, sans-serif;
-  --font-display: var(--font-outfit), ui-sans-serif, sans-serif;
-  --font-hand: var(--font-caveat), ui-sans-serif, cursive;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-display: "Outfit", ui-sans-serif, sans-serif;
+  --font-hand: "Caveat", ui-sans-serif, cursive;
+}
+
+:root {
+  --font-outfit: "Outfit", ui-sans-serif, sans-serif;
+  --font-plus-jakarta: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-caveat: "Caveat", ui-sans-serif, cursive;
 }
 
 html {

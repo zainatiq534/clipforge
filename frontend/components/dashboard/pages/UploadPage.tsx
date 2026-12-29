@@ -23,9 +23,8 @@ import { GradientButton } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import {
   invalidateDashboardCache,
-  loadDashboardBundle,
-  peekDashboardCache,
-  peekDashboardCacheStale,
+  paintStaleDashboardCache,
+  refreshDashboardBundle,
 } from "@/lib/dashboardCache";
 import { softPush } from "@/lib/softNavigate";
 import {
@@ -44,7 +43,6 @@ import {
   type VideoUpload,
   type ViralClip,
 } from "@/lib/uploads";
-import { exportCompositedClip } from "@/lib/exportCompositedClip";
 
 type ClipMode = "ai" | "manual";
 
@@ -191,7 +189,6 @@ export function UploadPage() {
   const searchParams = useSearchParams();
   const deepLinkUploadId = searchParams.get("upload");
   const inputRef = useRef<HTMLInputElement>(null);
-  const playerRef = useRef<HTMLVideoElement>(null);
   const manualVideoRef = useRef<HTMLVideoElement>(null);
 
   const [rows, setRows] = useState<RowItem[]>([]);
@@ -244,12 +241,8 @@ export function UploadPage() {
     );
   }, [rows, selected]);
 
-  const playOnRight = useCallback((clip: ViralClip) => {
+  const selectClip = useCallback((clip: ViralClip) => {
     setActiveClip(clip);
-    requestAnimationFrame(() => {
-      playerRef.current?.load();
-      void playerRef.current?.play().catch(() => undefined);
-    });
   }, []);
 
   const revealClips = useCallback(
@@ -263,15 +256,10 @@ export function UploadPage() {
       }
       setResultClips(clips);
       setFloatBatch((n) => n + 1);
-      if (clips[0]) playOnRight(clips[0]);
+      if (clips[0]) selectClip(clips[0]);
     },
-    [playOnRight],
+    [selectClip],
   );
-
-  const selectRecentUpload = useCallback((uploadId: string) => {
-    if (uploadId.startsWith("local-")) return;
-    setSelectedId(uploadId);
-  }, []);
 
   const applyBundleRows = useCallback(
     (bundle: { uploads: VideoUpload[]; clips: ViralClip[] }) => {
@@ -333,7 +321,7 @@ export function UploadPage() {
     }
 
     if (selectionChanged) {
-      playOnRight(clips[0]!);
+      selectClip(clips[0]!);
       return;
     }
 
@@ -341,20 +329,12 @@ export function UploadPage() {
       if (prev && clips.some((c) => c.id === prev.id)) return prev;
       return clips[0] ?? null;
     });
-  }, [selectedId, libraryClips, clipping, playOnRight]);
+  }, [selectedId, libraryClips, clipping, selectClip]);
 
   const refresh = useCallback(
     async (force = false) => {
       try {
-        const warm = !force ? peekDashboardCacheStale() : null;
-        const fresh = !force ? peekDashboardCache() : null;
-        if (warm) applyBundleRows(warm);
-        if (!force && fresh) {
-          setError(null);
-          return;
-        }
-        const bundle = await loadDashboardBundle({ force });
-        applyBundleRows(bundle);
+        await refreshDashboardBundle({ force, apply: applyBundleRows });
         setError(null);
       } catch (err) {
         setError(
@@ -366,8 +346,7 @@ export function UploadPage() {
   );
 
   useLayoutEffect(() => {
-    const warm = peekDashboardCacheStale();
-    if (warm) applyBundleRows(warm);
+    paintStaleDashboardCache(applyBundleRows);
   }, [applyBundleRows]);
 
   useEffect(() => {
@@ -472,13 +451,12 @@ export function UploadPage() {
         clearClipProgressTimer();
         setClipPercent(100);
         setJobPhase("done");
-        invalidateDashboardCache();
         setRows((prev) =>
           prev.map((r) =>
             r.id === uploadId
               ? {
                   ...r,
-                  status: "Ready",
+                  status: "Ready" as const,
                   clipUrl: clips[0]?.clipUrl,
                   clipTitle: clips[0]?.title,
                   viralScore: clips[0]?.viralScore,
@@ -487,6 +465,9 @@ export function UploadPage() {
           ),
         );
         revealClips(clips);
+        // Force refetch so Projects gets this upload + clips (no stale cache).
+        invalidateDashboardCache();
+        await refresh(true);
         window.setTimeout(() => {
           setUploadPanelOpen(false);
           resetJobUi();
@@ -515,7 +496,6 @@ export function UploadPage() {
           clipAbortRef.current = null;
         }
         setClipping(false);
-        void refresh();
       }
     },
     [
@@ -723,34 +703,6 @@ export function UploadPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [closeUploadPanel, uploadPanelOpen]);
 
-  const removeFile = async (id: string) => {
-    // Cancel in-flight upload — abort PUT and wipe any partial R2/Firestore record.
-    if (id.startsWith("local-")) {
-      const controller = uploadAbortRef.current.get(id);
-      if (controller) {
-        controller.abort();
-        uploadAbortRef.current.delete(id);
-      }
-      setRows((prev) => prev.filter((r) => r.id !== id));
-      return;
-    }
-    try {
-      await deleteUpload(id);
-      invalidateDashboardCache();
-      setRows((prev) => prev.filter((r) => r.id !== id));
-      setLibraryClips((prev) => prev.filter((c) => c.uploadId !== id));
-      if (selectedId === id) setSelectedId(null);
-      if (activeClip?.uploadId === id) setActiveClip(null);
-      setResultClips((prev) => prev.filter((c) => c.uploadId !== id));
-      if (peakWindow?.uploadId === id) {
-        setPeakWindow(null);
-        setDraftCrops([]);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove upload.");
-    }
-  };
-
   const startAiClipping = async () => {
     if (!readyTarget) {
       setError("Upload a video first — clipping starts automatically after upload.");
@@ -847,7 +799,6 @@ export function UploadPage() {
         endSec: d.endSec,
       }));
       const { clips } = await createManualClips(readyTarget.id, segments);
-      invalidateDashboardCache();
       setRows((prev) =>
         prev.map((r) =>
           r.id === readyTarget.id
@@ -877,7 +828,7 @@ export function UploadPage() {
         ...clips,
       ]);
       setResultClips(clips);
-      if (clips[0]) playOnRight(clips[0]);
+      if (clips[0]) selectClip(clips[0]);
     } catch (err) {
       setError(
         err instanceof Error
@@ -886,7 +837,8 @@ export function UploadPage() {
       );
     } finally {
       setClipping(false);
-      void refresh();
+      invalidateDashboardCache();
+      void refresh(true);
     }
   };
 
@@ -937,8 +889,8 @@ export function UploadPage() {
     let durationSec = 30;
 
     if (effectiveMode === "ai") {
-      const clip = activeClip ?? resultClips[0] ?? null;
-      if (!clip?.clipUrl) {
+      const clip = activeClip;
+      if (!clip?.clipUrl || !resultClips.some((c) => c.id === clip.id)) {
         setError("Select a clip first, then export.");
         return;
       }
@@ -969,6 +921,7 @@ export function UploadPage() {
     try {
       // Same pipeline as editor export (ratio letterbox → file download).
       try {
+        const { exportCompositedClip } = await import("@/lib/exportCompositedClip");
         await exportCompositedClip({
           videoUrl: url,
           fileName,
@@ -1049,8 +1002,7 @@ export function UploadPage() {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(260px,0.75fr)]">
-        <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
           <DashboardMotion delay={0.12}>
             <UploadIntakePanel
               open={uploadPanelOpen}
@@ -1079,7 +1031,7 @@ export function UploadPage() {
                     {effectiveMode === "manual"
                       ? "Timeline shows video frames · crops go left · tap a crop to play in the center"
                       : resultClips.length
-                        ? "Most-watched first, then AI viral picks · 30–60s each · tap to play"
+                        ? "Select a clip to export · Continue with editor opens all clips"
                         : "Clips appear here right after upload"}
                   </p>
                 </div>
@@ -1118,53 +1070,85 @@ export function UploadPage() {
               </div>
 
               <div className="mt-3">
-              {/* AI: viral clip cards */}
+              {/* AI: one interface — actions above, clip cards only */}
               {effectiveMode === "ai" ? (
-                <div className="mt-3 grid min-h-[148px] grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {resultClips.length ? (
-                    resultClips.map((clip, index) => (
-                      <button
-                        key={`${floatBatch}-${clip.id}`}
-                        type="button"
-                        onClick={() => playOnRight(clip)}
-                        className={cn(
-                          "overflow-hidden rounded-[16px] border bg-[#faf5ff] text-left transition hover:-translate-y-0.5",
-                          activeClip?.id === clip.id
-                            ? "border-[#8b5cf6] shadow-md"
-                            : "border-transparent",
-                        )}
+                <div className="mt-3 space-y-3">
+                  {resultClips.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <GradientButton
+                        size="sm"
+                        className="from-[#6366f1] via-[#8b5cf6] to-[#a78bfa]"
+                        disabled={
+                          !activeClip?.clipUrl || exporting || busy || clipping
+                        }
+                        leftIcon={<Download className="h-3.5 w-3.5" />}
+                        onClick={() => void exportSelectedClip()}
                       >
-                        <VideoThumb
-                          src={clip.clipUrl}
-                          className="aspect-video w-full"
-                        />
-                        <div className="p-2.5">
-                          <p className="font-sans text-[9px] font-bold tracking-wide text-[#7c3aed] uppercase">
-                            Viral · #{clip.rank ?? index + 1}
-                            {clip.viralScore
-                              ? ` · ${Math.round(clip.viralScore)}`
-                              : ""}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 font-sans text-[11px] font-semibold text-[#111827]">
-                            {clip.title}
-                          </p>
-                          <p className="mt-0.5 font-sans text-[9px] text-[#7a738c]">
-                            {formatTs(clip.startSec)}–{formatTs(clip.endSec)}
-                          </p>
-                        </div>
+                        {exporting ? "Exporting…" : "Export"}
+                      </GradientButton>
+                      <button
+                        type="button"
+                        disabled={
+                          !resultClips.length || exporting || busy || clipping
+                        }
+                        onClick={continueToEditor}
+                        className="inline-flex h-8 items-center justify-center rounded-full border border-[#ddd6fe] bg-white px-3.5 font-sans text-[11px] font-semibold text-[#5b21b6] transition hover:bg-[#f5f3ff] disabled:opacity-50"
+                      >
+                        Continue with editor
                       </button>
-                    ))
-                  ) : (
-                    <div className="col-span-full flex items-center justify-center rounded-[16px] border border-dashed border-[#ddd6fe] bg-[#faf5ff]/70 px-4 py-10 text-center">
-                      <p className="font-sans text-[12px] text-[#7a738c]">
-                        {clipping
-                          ? "Finding most-watched + viral clips…"
-                          : selectedId
-                            ? "No saved clips for this upload yet — use Retry AI clipping"
-                            : "No AI clips yet — press Start AI clipping"}
+                      <p className="font-sans text-[10px] text-[#7a738c]">
+                        {activeClip
+                          ? `Selected: ${activeClip.title || "clip"}`
+                          : "Select a clip to export"}
                       </p>
                     </div>
-                  )}
+                  ) : null}
+                  <div className="grid min-h-[148px] grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {resultClips.length ? (
+                      resultClips.map((clip, index) => (
+                        <button
+                          key={`${floatBatch}-${clip.id}`}
+                          type="button"
+                          onClick={() => selectClip(clip)}
+                          className={cn(
+                            "overflow-hidden rounded-[16px] border bg-[#faf5ff] text-left transition hover:-translate-y-0.5",
+                            activeClip?.id === clip.id
+                              ? "border-[#8b5cf6] shadow-md ring-2 ring-[#8b5cf6]/30"
+                              : "border-transparent",
+                          )}
+                        >
+                          <VideoThumb
+                            src={clip.clipUrl}
+                            className="aspect-video w-full"
+                          />
+                          <div className="p-2.5">
+                            <p className="font-sans text-[9px] font-bold tracking-wide text-[#7c3aed] uppercase">
+                              Viral · #{clip.rank ?? index + 1}
+                              {clip.viralScore
+                                ? ` · ${Math.round(clip.viralScore)}`
+                                : ""}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 font-sans text-[11px] font-semibold text-[#111827]">
+                              {clip.title}
+                            </p>
+                            <p className="mt-0.5 font-sans text-[9px] text-[#7a738c]">
+                              {formatTs(clip.startSec)}–{formatTs(clip.endSec)}
+                            </p>
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="col-span-full flex items-center justify-center rounded-[16px] border border-dashed border-[#ddd6fe] bg-[#faf5ff]/70 px-4 py-10 text-center">
+                        <p className="font-sans text-[12px] text-[#7a738c]">
+                          {clipping
+                            ? "Finding most-watched + viral clips…"
+                            : selectedId
+                              ? "No saved clips for this upload yet — use Retry AI clipping"
+                              : "No AI clips yet — press Start AI clipping"}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 /* Manual: Clipchamp-style — crops left-up, video, colorful timeline */
@@ -1365,175 +1349,6 @@ export function UploadPage() {
               </div>
             </section>
           </DashboardMotion>
-        </div>
-
-        <DashboardMotion direction="right" delay={0.14}>
-          <section className="rounded-[22px] bg-white p-3.5 shadow-[0_10px_28px_rgba(20,20,40,0.06)] sm:p-4">
-            <h2 className="font-sans text-[13px] font-bold text-[#111827]">
-              Recent uploads
-            </h2>
-            <div className="mt-2.5 max-h-[220px] space-y-2 overflow-y-auto pr-0.5">
-              {rows.length === 0 ? (
-                <p className="rounded-[14px] bg-[#faf5ff] px-3 py-3 font-sans text-[12px] text-[#7a738c]">
-                  No uploads yet.
-                </p>
-              ) : (
-                rows.map((item) => (
-                  <article
-                    key={item.id}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-[14px] bg-[#faf5ff] px-2.5 py-2 transition",
-                      selectedId === item.id &&
-                        "bg-[#ede9fe]/90 ring-2 ring-[#8b5cf6]/45",
-                    )}
-                    onClick={() => selectRecentUpload(item.id)}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <VideoThumb
-                        src={item.clipUrl || item.secureUrl}
-                        className="h-11 w-[4.25rem] shrink-0 rounded-[10px]"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate font-sans text-[11px] font-semibold text-[#111827]">
-                          {item.name}
-                        </p>
-                        <p className="font-sans text-[9px] text-[#7a738c]">
-                          {item.size}
-                          {item.status === "Uploading" && item.progress != null
-                            ? ` · ${item.progress}%`
-                            : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <span
-                        className={
-                          item.clipUrl
-                            ? "rounded-[8px] bg-[#dcfce7] px-2 py-0.5 font-sans text-[9px] font-semibold text-[#15803d]"
-                            : item.status === "Ready"
-                              ? "rounded-[8px] bg-[#dcfce7] px-2 py-0.5 font-sans text-[9px] font-semibold text-[#15803d]"
-                              : item.status === "Failed"
-                                ? "rounded-[8px] bg-[#ffe4e6] px-2 py-0.5 font-sans text-[9px] font-semibold text-[#be123c]"
-                                : "rounded-[8px] bg-[#ede9fe] px-2 py-0.5 font-sans text-[9px] font-semibold text-[#7c3aed]"
-                        }
-                      >
-                        {item.clipUrl
-                          ? "Clips"
-                          : item.status === "Processing"
-                            ? "Clipping…"
-                            : item.status}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void removeFile(item.id);
-                        }}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-[8px] text-[#6b6680] hover:bg-white hover:text-[#be123c]"
-                        aria-label={
-                          item.status === "Uploading"
-                            ? `Cancel upload ${item.name}`
-                            : `Remove ${item.name}`
-                        }
-                        title={
-                          item.status === "Uploading"
-                            ? "Cancel upload — nothing will be stored"
-                            : "Remove"
-                        }
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </article>
-                ))
-              )}
-            </div>
-
-            {effectiveMode === "manual" ? (
-              <div className="mt-3 rounded-[14px] bg-[#f5f3ff] px-3 py-3">
-                <p className="font-sans text-[10px] font-bold tracking-wide text-[#7c3aed] uppercase">
-                  Manual · {RATIO_LABEL[ratio]}
-                </p>
-                <p className="mt-1 font-sans text-[11px] text-[#6b6680]">
-                  Center + crop cards follow your ratio (letterbox, never
-                  cropped). Tap timeline for full video.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-3">
-                <p className="mb-2 font-sans text-[10px] font-bold tracking-wide text-[#7c3aed] uppercase">
-                  Preview · {RATIOS.find((r) => r.id === ratio)?.label}
-                </p>
-                {activeClip?.clipUrl ? (
-                  <>
-                    <LetterboxPlayer
-                      src={activeClip.clipUrl}
-                      ratio={ratio}
-                      videoRef={playerRef}
-                    />
-                    <p className="mt-2 line-clamp-2 font-sans text-[11px] font-semibold text-[#111827]">
-                      {activeClip.title}
-                    </p>
-                  </>
-                ) : (
-                  <div className="flex aspect-video items-center justify-center rounded-[16px] bg-[#0b0d14] px-4 text-center">
-                    <p className="font-sans text-[11px] text-white/55">
-                      Tap an AI clip card to play here
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Export ratio + export / editor — bottom of Recent uploads */}
-            <div className="mt-4 border-t border-[#ede9fe] pt-3">
-              <p className="font-sans text-[11px] font-bold text-[#111827]">
-                Export ratio
-              </p>
-              <p className="font-sans text-[10px] text-[#7a738c]">
-                Pick a clip + ratio, then export now or open the editor
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {RATIOS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setRatio(r.id)}
-                    className={cn(
-                      "rounded-[12px] px-2.5 py-1.5 font-sans text-[11px] font-semibold transition",
-                      ratio === r.id
-                        ? "bg-gradient-to-r from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6] text-white"
-                        : "bg-[#f5f3ff] text-[#5b21b6] hover:bg-[#ede9fe]",
-                    )}
-                    title={r.hint}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <GradientButton
-                  size="sm"
-                  fullWidth
-                  className="from-[#6366f1] via-[#8b5cf6] to-[#a78bfa]"
-                  disabled={!clipsReady || exporting || busy || clipping}
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                  onClick={() => void exportSelectedClip()}
-                >
-                  {exporting ? "Exporting…" : "Export now"}
-                </GradientButton>
-                <button
-                  type="button"
-                  disabled={!clipsReady || exporting || busy || clipping}
-                  onClick={continueToEditor}
-                  className="inline-flex h-9 w-full items-center justify-center rounded-full border border-[#ddd6fe] bg-white px-3 font-sans text-[12px] font-semibold text-[#5b21b6] transition hover:bg-[#f5f3ff] disabled:opacity-50"
-                >
-                  Continue with editor
-                </button>
-              </div>
-            </div>
-          </section>
-        </DashboardMotion>
       </div>
     </div>
   );

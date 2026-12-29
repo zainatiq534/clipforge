@@ -11,7 +11,7 @@ type VideoFilmstripProps = {
   tileClassName?: string;
 };
 
-const MAX_TILES = 40;
+const MAX_TILES = 36;
 
 /**
  * Paints timeline frames onto <canvas> tiles.
@@ -27,7 +27,7 @@ export function VideoFilmstrip({
   const cleanUrl = mediaUrl.split("#")[0] ?? mediaUrl;
   const tileCount = Math.min(
     MAX_TILES,
-    Math.max(8, Math.round(frameCount)),
+    Math.max(10, Math.round(frameCount)),
   );
   const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([]);
 

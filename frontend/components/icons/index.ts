@@ -8,6 +8,3 @@ export { TypeBadgeIcon } from "@/components/icons/TypeBadgeIcon";
 export { PlayBadgeIcon } from "@/components/icons/PlayBadgeIcon";
 export { UploadBadgeIcon } from "@/components/icons/UploadBadgeIcon";
 export { YouTubeShortsIcon } from "@/components/icons/YouTubeShortsIcon";
-export { PodcastsIcon } from "@/components/icons/PodcastsIcon";
-export { GraduationIcon } from "@/components/icons/GraduationIcon";
-export { AgenciesIcon } from "@/components/icons/AgenciesIcon";

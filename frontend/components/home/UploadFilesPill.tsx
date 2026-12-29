@@ -1,4 +1,5 @@
 import { CloudUpload } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 
 type UploadFilesPillProps = {
@@ -12,8 +13,9 @@ export function UploadFilesPill({
   href = "/dashboard/upload",
 }: UploadFilesPillProps) {
   return (
-    <a
+    <Link
       href={href}
+      prefetch={false}
       className={cn(
         "group relative inline-flex h-12 w-full items-center gap-2.5 overflow-hidden rounded-[18px] border border-white/45 px-5",
         "bg-[radial-gradient(120%_140%_at_50%_0%,#1a2748_0%,#0a1028_48%,#050814_100%)]",
@@ -43,6 +45,6 @@ export function UploadFilesPill({
           Drag and drop files here
         </span>
       </span>
-    </a>
+    </Link>
   );
 }

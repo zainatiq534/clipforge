@@ -1,13 +1,10 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link2, Share2, Sparkles, UploadCloud, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { GradientButton } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-
-const ease = [0.16, 1, 0.3, 1] as const;
 
 export type UploadJobPhase = "idle" | "uploading" | "clipping" | "done";
 
@@ -52,14 +49,12 @@ function ProgressTrack({
         </p>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-[#efe8ff]">
-        <motion.div
+        <div
           className={cn(
-            "h-full rounded-full bg-gradient-to-r from-[#c4b5fd] via-[#a78bfa] to-[#7c3aed]",
+            "h-full rounded-full bg-gradient-to-r from-[#c4b5fd] via-[#a78bfa] to-[#7c3aed] transition-[width] duration-200",
             active && pct < 100 && "animate-pulse",
           )}
-          initial={false}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.25, ease }}
+          style={{ width: `${pct}%` }}
         />
       </div>
     </div>
@@ -78,7 +73,6 @@ export function UploadIntakePanel({
   onDropFiles,
   onPasteLink,
 }: UploadIntakePanelProps) {
-  const reduce = useReducedMotion();
   const [dragging, setDragging] = useState(false);
   const [link, setLink] = useState("");
   const [mounted, setMounted] = useState(false);
@@ -95,19 +89,10 @@ export function UploadIntakePanel({
     };
   }, [open]);
 
-  if (!mounted) return null;
+  if (!mounted || !open) return null;
 
   return createPortal(
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          key="upload-modal"
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6"
-          initial={reduce ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease }}
-        >
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6">
           <button
             type="button"
             aria-label="Close upload dialog"
@@ -115,14 +100,10 @@ export function UploadIntakePanel({
             onClick={onClose}
           />
 
-          <motion.div
+          <div
             role="dialog"
             aria-modal="true"
             aria-label="Upload video"
-            initial={reduce ? false : { opacity: 0, y: 14, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.98 }}
-            transition={{ duration: 0.22, ease }}
             className="relative z-10 w-full max-w-[440px] overflow-hidden rounded-[22px] bg-gradient-to-br from-[#f5f3ff] via-white to-[#eff6ff] shadow-[0_28px_80px_rgba(40,20,70,0.28)] ring-1 ring-[#ddd6fe]/90"
             onClick={(e) => e.stopPropagation()}
           >
@@ -327,10 +308,8 @@ export function UploadIntakePanel({
                 </>
               )}
             </div>
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>,
+          </div>
+        </div>,
     document.body,
   );
 }

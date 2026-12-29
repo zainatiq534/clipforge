@@ -22,7 +22,6 @@ export function YouTubeShortsIcon({ className }: BrandIconProps) {
         src="/youtube-shorts-icon.png"
         alt=""
         fill
-        quality={100}
         sizes="48px"
         className="object-cover object-center"
       />

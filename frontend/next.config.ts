@@ -6,7 +6,7 @@ const frontendRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   images: {
-    qualities: [75, 100],
+    qualities: [75],
     remotePatterns: [
       {
         protocol: "https",
@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     agentFeedback: false,
-    optimizePackageImports: ["lucide-react", "framer-motion"],
+    optimizePackageImports: ["lucide-react", "firebase"],
   },
   // Cache Components + partial prefetch fight Firebase client-auth gates
   // and were causing multi-second FS compaction + broken instant nav in dev.

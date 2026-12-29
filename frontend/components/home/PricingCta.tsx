@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { softPush } from "@/lib/softNavigate";
 import { authHref, DASHBOARD_UPGRADE_PATH } from "@/lib/authRedirect";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { hasLiveAuthSession } from "@/lib/authSession";
 import { cn } from "@/lib/cn";
 
 type PricingCtaProps = {
@@ -26,7 +26,7 @@ export function PricingCta({ planId, label, featured }: PricingCtaProps) {
 
   if (planId === "free") {
     return (
-      <Link href="/signup" prefetch className={classes}>
+      <Link href="/signup" prefetch={false} className={classes}>
         {label}
         <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
       </Link>
@@ -38,8 +38,7 @@ export function PricingCta({ planId, label, featured }: PricingCtaProps) {
       type="button"
       className={classes}
       onClick={() => {
-        const user = getFirebaseAuth().currentUser;
-        if (!user) {
+        if (!hasLiveAuthSession()) {
           softPush(router, authHref("login", DASHBOARD_UPGRADE_PATH));
           return;
         }

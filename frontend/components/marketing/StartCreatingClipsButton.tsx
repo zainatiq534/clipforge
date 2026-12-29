@@ -10,12 +10,10 @@ import {
   marketingAuthHrefSSR,
 } from "@/lib/authRedirect";
 import { hasLiveAuthSession } from "@/lib/authSession";
-import { getFirebaseAuth } from "@/lib/firebase";
 import { cn } from "@/lib/cn";
 
 function resolveAuthHref() {
-  const signedIn =
-    Boolean(getFirebaseAuth().currentUser) && hasLiveAuthSession();
+  const signedIn = hasLiveAuthSession();
   return signedIn
     ? DASHBOARD_UPLOAD_PATH
     : marketingAuthHref(DASHBOARD_UPLOAD_PATH);

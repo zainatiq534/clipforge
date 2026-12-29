@@ -118,7 +118,7 @@ export function LegalDocPage({
                     Questions about this policy?{" "}
                     <Link
                       href="/contact"
-                      prefetch
+                      prefetch={false}
                       className="font-semibold underline-offset-2 hover:underline"
                     >
                       Contact support

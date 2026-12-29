@@ -28,7 +28,7 @@ export function DashboardMobileNav() {
             <Link
               key={item.key}
               href={item.href}
-              prefetch
+              prefetch={false}
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               onMouseEnter={() => router.prefetch(item.href)}

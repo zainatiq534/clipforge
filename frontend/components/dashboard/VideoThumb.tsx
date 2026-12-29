@@ -13,8 +13,8 @@ type VideoThumbProps = {
 };
 
 /**
- * Shows a still frame from a video URL (paused).
- * `preload="none"` left cards black — we load metadata and seek once.
+ * Paints a still frame from a video URL.
+ * Lazy-mounts the video when visible so grids of clips stay light.
  */
 export function VideoThumb({
   src,
@@ -22,7 +22,9 @@ export function VideoThumb({
   seekRatio = 0.08,
   seekSec = 0.35,
 }: VideoThumbProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -32,8 +34,28 @@ export function VideoThumb({
   }, [src]);
 
   useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || !src) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "120px", threshold: 0.01 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [src]);
+
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video || !src) return;
+    if (!video || !src || !visible) return;
 
     let cancelled = false;
 
@@ -67,7 +89,6 @@ export function VideoThumb({
     video.addEventListener("seeked", onSeeked);
     video.addEventListener("error", onError);
 
-    // Already buffered (cached src) — paint immediately.
     if (video.readyState >= 2) paintFrame();
 
     return () => {
@@ -77,11 +98,12 @@ export function VideoThumb({
       video.removeEventListener("seeked", onSeeked);
       video.removeEventListener("error", onError);
     };
-  }, [src, seekRatio, seekSec]);
+  }, [src, seekRatio, seekSec, visible]);
 
   if (!src || failed) {
     return (
       <div
+        ref={wrapRef}
         className={cn(
           "bg-gradient-to-br from-[#2a2140] via-[#1a1a1f] to-[#0b0d14]",
           className,
@@ -92,26 +114,31 @@ export function VideoThumb({
   }
 
   return (
-    <div className={cn("relative overflow-hidden bg-[#0b0d14]", className)}>
+    <div
+      ref={wrapRef}
+      className={cn("relative overflow-hidden bg-[#0b0d14]", className)}
+    >
       {!ready ? (
         <div
           className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#2a2140] via-[#1a1a1f] to-[#0b0d14]"
           aria-hidden
         />
       ) : null}
-      <video
-        ref={videoRef}
-        src={src}
-        muted
-        playsInline
-        preload="auto"
-        className={cn(
-          "pointer-events-none absolute inset-0 h-full w-full min-h-full min-w-full object-cover transition-opacity duration-200",
-          ready ? "opacity-100" : "opacity-0",
-        )}
-        style={{ objectFit: "cover" }}
-        aria-hidden
-      />
+      {visible ? (
+        <video
+          ref={videoRef}
+          src={src}
+          muted
+          playsInline
+          preload="metadata"
+          className={cn(
+            "pointer-events-none absolute inset-0 h-full w-full min-h-full min-w-full object-cover transition-opacity duration-200",
+            ready ? "opacity-100" : "opacity-0",
+          )}
+          style={{ objectFit: "cover" }}
+          aria-hidden
+        />
+      ) : null}
     </div>
   );
 }

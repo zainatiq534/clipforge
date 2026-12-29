@@ -3,13 +3,18 @@
 import { Play, Sparkles } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { InstagramIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const REFRAME_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792582328/Man_speaking_into_microphone_20261021163021.mp4";
+const REFRAME_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792582328/Man_speaking_into_microphone_20261021163021.mp4",
+  { width: 720 },
+);
 
-const FIRST_CLIP_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792583481/Man_speaking_into_microphone_20261021164533.mp4";
+const FIRST_CLIP_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792583481/Man_speaking_into_microphone_20261021164533.mp4",
+  { width: 360 },
+);
 
 function useMutedAutoplay() {
   const ref = useRef<HTMLVideoElement>(null);
@@ -41,7 +46,7 @@ function ReframeBeforeVideo() {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label="Smart video reframing preview"
     />
@@ -60,7 +65,7 @@ function ClipVideo({ label }: { label: string }) {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="metadata"
       controls={false}
       aria-label={label}
     />

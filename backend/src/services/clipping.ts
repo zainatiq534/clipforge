@@ -1,6 +1,10 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
-import { publicUrlForKey, keyFromStorageId } from "../config/r2.js";
+import {
+  deleteR2Object,
+  publicUrlForKey,
+  keyFromStorageId,
+} from "../config/r2.js";
 import { db } from "../config/firebase.js";
 import { pickViralSegments } from "./agentRouter.js";
 import {
@@ -632,15 +636,93 @@ export async function createViralClipForUpload(input: {
   return clips[0];
 }
 
-export async function listClipsForUser(uid: string, limit = 40) {
-  const snap = await db
-    .collection(CLIPS_COLLECTION)
-    .where("uid", "==", uid)
-    .get();
-  return snap.docs
-    .map((d) => d.data() as ViralClip)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, limit);
+export async function listClipsForUser(uid: string, limit = 120) {
+  try {
+    const snap = await db
+      .collection(CLIPS_COLLECTION)
+      .where("uid", "==", uid)
+      .orderBy("createdAt", "desc")
+      .limit(limit)
+      .get();
+    return snap.docs.map((d) => d.data() as ViralClip);
+  } catch {
+    // ponytail: composite index may be missing — fall back to the full uid scan
+    const snap = await db
+      .collection(CLIPS_COLLECTION)
+      .where("uid", "==", uid)
+      .get();
+    return snap.docs
+      .map((d) => d.data() as ViralClip)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit);
+  }
+}
+
+/** Delete one clip (R2 object + Firestore). Does not change upload.bytes / plan quota. */
+export async function deleteClipForUser(clipId: string, uid: string) {
+  const ref = db.collection(CLIPS_COLLECTION).doc(clipId);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw Object.assign(new Error("Clip not found"), { status: 404 });
+  }
+  const clip = snap.data() as ViralClip;
+  if (clip.uid !== uid) {
+    throw Object.assign(new Error("Clip not found"), { status: 404 });
+  }
+
+  const upload = await getUploadForUser(clip.uploadId, uid);
+  const folder = upload?.folder ?? "clipforge";
+  await deleteR2Object(clipObjectKey(folder, clipId)).catch((error) => {
+    console.warn("[clips/delete] R2 delete skipped", clipId, error);
+  });
+  await ref.delete();
+
+  if (upload?.latestClipId === clipId) {
+    const remaining = await db
+      .collection(CLIPS_COLLECTION)
+      .where("uploadId", "==", clip.uploadId)
+      .where("uid", "==", uid)
+      .get();
+    const next = remaining.docs
+      .map((d) => d.data() as ViralClip)
+      .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))[0];
+    const now = new Date().toISOString();
+    if (next) {
+      await db
+        .collection("uploads")
+        .doc(upload.id)
+        .set(
+          {
+            latestClipId: next.id,
+            latestClipUrl: next.clipUrl,
+            latestClipTitle: next.title,
+            latestClipIds: remaining.docs.map((d) => d.id),
+            latestViralScore: next.viralScore,
+            updatedAt: now,
+            updatedAtServer: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+    } else {
+      await db
+        .collection("uploads")
+        .doc(upload.id)
+        .set(
+          {
+            latestClipId: FieldValue.delete(),
+            latestClipUrl: FieldValue.delete(),
+            latestClipTitle: FieldValue.delete(),
+            latestClipIds: FieldValue.delete(),
+            latestViralScore: FieldValue.delete(),
+            updatedAt: now,
+            updatedAtServer: FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        );
+    }
+  }
+
+  return clip;
 }
 
 function round1(n: number) {

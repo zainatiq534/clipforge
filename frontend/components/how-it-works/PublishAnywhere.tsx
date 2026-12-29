@@ -143,7 +143,6 @@ export function PublishAnywhere({ className }: PublishAnywhereProps) {
               alt="Share clips to YouTube, TikTok, Instagram, X, LinkedIn, and more platforms"
               width={1024}
               height={576}
-              quality={100}
               unoptimized
               sizes="(max-width: 1024px) 100vw, 900px"
               className="relative z-[1] h-auto w-full scale-[1.1] origin-left select-none object-contain sm:scale-[1.14]"

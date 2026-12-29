@@ -26,7 +26,7 @@
   --ed-h-ctrl: 32px;
   --timeline-h: 220px;
   --inspector-w: 280px;
-  --preview-w: 420px;
+  --preview-w: 340px;
 
   height: 100%;
   min-height: 0;
@@ -38,13 +38,20 @@
   color: var(--ed-text-1);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  /* No mode-tabs row — work panel starts under the title for taller style grids */
+  /* Default: header + work + timeline; preview spans work+time */
   grid-template-rows: auto minmax(0, 1fr) var(--timeline-h, 200px);
   grid-template-columns:
-    minmax(420px, 1.55fr)
-    var(--preview-w, 400px);
+    minmax(480px, 1.85fr)
+    var(--preview-w, 340px);
   grid-template-areas:
     "title    title"
+    "work     preview"
+    "time     preview";
+}
+
+.editor-shell.no-header {
+  grid-template-rows: minmax(0, 1fr) var(--timeline-h, 200px);
+  grid-template-areas:
     "work     preview"
     "time     preview";
 }
@@ -58,13 +65,27 @@
     "time     preview";
 }
 
+.editor-shell.no-header.has-tabs {
+  grid-template-rows: 44px minmax(0, 1fr) var(--timeline-h, 200px);
+  grid-template-areas:
+    "tabs     preview"
+    "work     preview"
+    "time     preview";
+}
+
 .editor-shell.has-inspector {
   grid-template-columns:
     minmax(280px, 1fr)
     var(--inspector-w, 280px)
-    var(--preview-w, 420px);
+    var(--preview-w, 340px);
   grid-template-areas:
     "title    title     title"
+    "work     inspect   preview"
+    "time     time      preview";
+}
+
+.editor-shell.no-header.has-inspector {
+  grid-template-areas:
     "work     inspect   preview"
     "time     time      preview";
 }

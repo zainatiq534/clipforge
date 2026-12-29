@@ -12,10 +12,13 @@ import {
   Type,
 } from "lucide-react";
 import { AppImage } from "@/components/ui/Image";
+import { cloudinaryHqVideo } from "@/lib/cloudinaryVideo";
 import { cn } from "@/lib/cn";
 
-const EDITOR_DEMO_VIDEO =
-  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792994864/Man_speaking_into_studio_microphone_20261026110656.mp4";
+const EDITOR_DEMO_VIDEO = cloudinaryHqVideo(
+  "https://res.cloudinary.com/vbwjkfmd/video/upload/v1792994864/Man_speaking_into_studio_microphone_20261026110656.mp4",
+  { width: 720 },
+);
 
 /** Same man as the main player — varied crops so frames feel like a scrub strip */
 const timelineThumbs = [
@@ -146,7 +149,7 @@ export function CustomizableEditorMockup({ className }: CustomizableEditorMockup
                 muted
                 loop
                 playsInline
-                preload="auto"
+                preload="metadata"
                 controls={false}
                 aria-label="Creator editing a clip with captions"
               />
@@ -204,7 +207,6 @@ export function CustomizableEditorMockup({ className }: CustomizableEditorMockup
                       src={thumb.src}
                       alt=""
                       fill
-                      quality={100}
                       sizes="64px"
                       className={cn("object-cover", thumb.pos)}
                     />

@@ -2,8 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
-import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 /** Routes whose top section is a dark hero — header uses white/muted nav. */
 const DARK_HERO_ROUTES = new Set(["/", "/features", "/blog"]);
@@ -13,24 +12,6 @@ const APP_PREFIXES = ["/dashboard"];
 
 /** Auth screens keep the header but drop the tall marketing footer (no-scroll UI). */
 const AUTH_ROUTES = new Set(["/login", "/signup", "/forgot-password"]);
-
-const MARKETING_PREFETCH = [
-  "/",
-  "/features",
-  "/how-it-works",
-  "/blog",
-  "/contact",
-  "/about",
-  "/privacy",
-  "/terms",
-  "/login",
-  "/signup",
-  "/forgot-password",
-  "/dashboard",
-  "/dashboard/upload",
-  "/dashboard/projects",
-  "/dashboard/viral",
-];
 
 const Header = dynamic(
   () =>
@@ -53,22 +34,9 @@ type SiteShellProps = {
  */
 export function SiteShell({ children }: SiteShellProps) {
   const pathname = usePathname() || "/";
-  const router = useRouter();
   const isApp = APP_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
-
-  useEffect(() => {
-    // Don't burn bandwidth/CPU prefetching marketing while inside the app.
-    if (APP_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-    )) {
-      return;
-    }
-    for (const href of MARKETING_PREFETCH) {
-      router.prefetch(href);
-    }
-  }, [pathname, router]);
 
   if (isApp) {
     return <>{children}</>;

@@ -1,8 +1,4 @@
-"use client";
-
-import { motion, useReducedMotion, type Variants } from "framer-motion";
 import type { ReactNode } from "react";
-import { cn } from "@/lib/cn";
 
 export type FeaturesMotionDirection = "up" | "left" | "right" | "scale" | "fade";
 
@@ -13,97 +9,19 @@ type FeaturesMotionProps = {
   direction?: FeaturesMotionDirection;
 };
 
-/** Soft ease-out — less snap, more glide */
-const ease = [0.16, 1, 0.3, 1] as const;
-
-function sectionVariants(direction: FeaturesMotionDirection): Variants {
-  const hidden =
-    direction === "left"
-      ? { opacity: 0, x: -14, y: 4 }
-      : direction === "right"
-        ? { opacity: 0, x: 14, y: 4 }
-        : direction === "scale"
-          ? { opacity: 0, scale: 0.99, y: 8 }
-          : direction === "fade"
-            ? { opacity: 0 }
-            : { opacity: 0, y: 14 };
-
-  return {
-    hidden,
-    visible: {
-      opacity: 1,
-      x: 0,
-      y: 0,
-      scale: 1,
-      transition: {
-        duration: 0.36,
-        ease,
-        when: "beforeChildren",
-        staggerChildren: 0.05,
-        delayChildren: 0.02,
-      },
-    },
-  };
+/** Instant mount — features sections paint without scroll animation lag. */
+export function FeaturesMotion({ children, className }: FeaturesMotionProps) {
+  if (className) return <div className={className}>{children}</div>;
+  return <>{children}</>;
 }
 
-const childVariants: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.28, ease },
-  },
-};
-
-/** Scroll-in presence for each features section. */
-export function FeaturesMotion({
-  children,
-  className,
-  delay = 0,
-  direction = "up",
-}: FeaturesMotionProps) {
-  const reduce = useReducedMotion();
-
-  if (reduce) {
-    return <div className={className}>{children}</div>;
-  }
-
-  return (
-    <motion.div
-      className={cn("will-change-transform", className)}
-      variants={sectionVariants(direction)}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.12, margin: "0px 0px -6% 0px" }}
-      transition={{ delay }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-type FeaturesMotionItemProps = {
-  children: ReactNode;
-  className?: string;
-};
-
-/** Nested reveal — works inside non-motion wrappers via whileInView. */
 export function FeaturesMotionItem({
   children,
   className,
-}: FeaturesMotionItemProps) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
-
-  return (
-    <motion.div
-      className={className}
-      variants={childVariants}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.15 }}
-    >
-      {children}
-    </motion.div>
-  );
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  if (className) return <div className={className}>{children}</div>;
+  return <>{children}</>;
 }

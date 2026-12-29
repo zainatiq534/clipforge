@@ -378,7 +378,7 @@ export function ContactPage({ className }: ContactPageProps) {
 
                   <Link
                     href="/signup"
-                    prefetch
+                    prefetch={false}
                     className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-gradient-to-r from-[#8b5cf6] via-[#7c3aed] to-[#6d28d9] px-4 font-sans text-sm font-semibold text-white shadow-[0_10px_28px_rgba(124,58,237,0.35)] transition hover:brightness-110"
                   >
                     <Headphones className="h-4 w-4" strokeWidth={2.2} />
