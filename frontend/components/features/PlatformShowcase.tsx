@@ -173,7 +173,7 @@ export function PlatformShowcase({ className }: PlatformShowcaseProps) {
                 <div className="relative z-30 mx-auto mb-2 flex h-10 w-10 items-center justify-center sm:h-11 sm:w-11">
                   <span
                     className={cn(
-                      "flex h-full w-full items-center justify-center rounded-[11px] shadow-[0_8px_18px_rgba(15,23,42,0.22)] ring-2 ring-white sm:rounded-[12px]",
+                      "cf-icon-popup flex h-full w-full items-center justify-center rounded-[11px] shadow-[0_8px_18px_rgba(15,23,42,0.22)] ring-2 ring-white sm:rounded-[12px]",
                       phone.iconWrap,
                     )}
                   >
@@ -182,7 +182,7 @@ export function PlatformShowcase({ className }: PlatformShowcaseProps) {
                 </div>
 
                 <div
-                  className="relative overflow-hidden rounded-[20px] bg-white/40 p-[2px] sm:rounded-[22px]"
+                  className="cf-media-popup relative overflow-hidden rounded-[20px] bg-white/40 p-[2px] sm:rounded-[22px]"
                   style={{ boxShadow: phone.glow }}
                 >
                   <div className="relative overflow-hidden rounded-[18px] sm:rounded-[20px]">
@@ -255,7 +255,7 @@ export function PlatformShowcase({ className }: PlatformShowcaseProps) {
 
         {/* Export Presets — still attached, nudged lower */}
         <div className="relative z-20 -mt-2 sm:-mt-1 lg:mt-2">
-          <div className="rounded-[22px] border border-[#ebe7f5] bg-white p-3.5 shadow-[0_20px_50px_rgba(76,29,149,0.14)] sm:rounded-[24px] sm:p-4">
+          <div className="cf-card-popup rounded-[22px] border border-[#ebe7f5] bg-white p-3.5 shadow-[0_20px_50px_rgba(76,29,149,0.14)] sm:rounded-[24px] sm:p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Settings2 className="h-[1.125rem] w-[1.125rem] shrink-0 text-[#64748b]" strokeWidth={2.2} />
@@ -278,11 +278,11 @@ export function PlatformShowcase({ className }: PlatformShowcaseProps) {
                 return (
                   <div
                     key={row.name}
-                    className="flex items-center gap-2.5 rounded-[14px] border border-[#efeaf8] bg-[#faf9fd] px-2.5 py-2.5 sm:gap-3 sm:rounded-[15px] sm:px-3 sm:py-3"
+                    className="cf-card-popup flex items-center gap-2.5 rounded-[14px] border border-[#efeaf8] bg-[#faf9fd] px-2.5 py-2.5 sm:gap-3 sm:rounded-[15px] sm:px-3 sm:py-3"
                   >
                     <span
                       className={cn(
-                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] shadow-sm ring-1 ring-slate-100 sm:h-10 sm:w-10 sm:rounded-[11px]",
+                        "cf-icon-popup inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] shadow-sm ring-1 ring-slate-100 sm:h-10 sm:w-10 sm:rounded-[11px]",
                         row.iconWrap,
                       )}
                     >

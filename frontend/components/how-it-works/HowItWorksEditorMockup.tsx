@@ -15,7 +15,7 @@ const generatedClips = [
   { src: "/hiw-man-3.jpg", time: "0:37" },
 ] as const;
 
-/** Exact user-provided frames — full scene (face + hands + mic), not face-cropped */
+/** Sharp face-close stills for the filmstrip under the player */
 const timelineFrames = [
   "/hiw-man-0.jpg",
   "/hiw-man-1.jpg",
@@ -119,7 +119,7 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
       {/* Main editor card — wide horizontal composition */}
       <div
         className={cn(
-          "relative overflow-visible rounded-[1.5rem] bg-white sm:rounded-[1.75rem]",
+          "cf-card-popup relative overflow-visible rounded-[1.5rem] bg-white sm:rounded-[1.75rem]",
           "border border-[#e5e0f0]",
           "shadow-[0_28px_60px_-18px_rgba(124,58,237,0.28),0_12px_28px_-16px_rgba(15,23,42,0.12)]",
         )}
@@ -174,7 +174,7 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
               </span>
             </div>
 
-            {/* Filmstrip under player only — wide landscape frames */}
+            {/* Filmstrip under player — sharp face-close frames */}
             <div className="mt-2.5 flex gap-1.5 sm:mt-3 sm:gap-2">
               {timelineFrames.map((src) => (
                 <div
@@ -191,8 +191,8 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
                     alt=""
                     fill
                     quality={100}
-                    sizes="120px"
-                    className="object-cover object-center"
+                    sizes="(max-width: 640px) 28vw, 180px"
+                    className="object-cover object-[50%_22%]"
                   />
                 </div>
               ))}
@@ -216,7 +216,7 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
                 >
                   <div
                     className={cn(
-                      "relative h-11 w-[4.25rem] shrink-0 overflow-hidden sm:h-12 sm:w-[4.75rem]",
+                      "relative h-12 w-[4.75rem] shrink-0 overflow-hidden sm:h-14 sm:w-[5.5rem]",
                       "rounded-lg border-[2px] border-[#2a2d3a] bg-[#0b0d14]",
                     )}
                   >
@@ -225,8 +225,8 @@ export function HowItWorksEditorMockup({ className }: HowItWorksEditorMockupProp
                       alt=""
                       fill
                       quality={100}
-                      sizes="80px"
-                      className="object-cover object-center"
+                      sizes="120px"
+                      className="object-cover object-[50%_22%]"
                     />
                   </div>
                   <p className="min-w-0 flex-1 text-[0.72rem] font-semibold text-[#374151] sm:text-[0.76rem]">

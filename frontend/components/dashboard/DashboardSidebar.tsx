@@ -38,6 +38,12 @@ export function DashboardSidebar({ dark = false }: { dark?: boolean }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  // Optimistic active item so the pill flips on pointer-down, not after route paint.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -117,6 +123,11 @@ export function DashboardSidebar({ dark = false }: { dark?: boolean }) {
           const active = isDashboardNavActive(pathname, item.href);
           const isHovered = hovered === item.key;
 
+          const showActive =
+            pendingHref != null
+              ? pendingHref === item.href
+              : active;
+
           return (
             <Link
               key={item.key}
@@ -129,15 +140,16 @@ export function DashboardSidebar({ dark = false }: { dark?: boolean }) {
                 router.prefetch(item.href);
               }}
               onFocus={() => setHovered(item.key)}
+              onPointerDown={() => setPendingHref(item.href)}
               className={cn(
-                "relative inline-flex h-10 shrink-0 items-center transition-colors duration-150",
+                "relative inline-flex h-10 shrink-0 items-center transition-colors duration-100",
                 expanded ? "w-full gap-3 px-2.5" : "w-10 justify-center",
                 itemRounded,
-                active || isHovered ? "text-white" : "text-white/55",
+                showActive || isHovered ? "text-white" : "text-white/55",
               )}
-              aria-current={active ? "page" : undefined}
+              aria-current={showActive ? "page" : undefined}
             >
-              {active ? (
+              {showActive ? (
                 <span
                   className={cn(
                     "absolute inset-0 z-0",

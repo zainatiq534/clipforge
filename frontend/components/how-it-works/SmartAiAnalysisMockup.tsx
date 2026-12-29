@@ -147,7 +147,7 @@ export function SmartAiAnalysisMockup({ className }: SmartAiAnalysisMockupProps)
       {/* Main card — tight around video + equal side panels */}
       <div
         className={cn(
-          "relative overflow-hidden rounded-2xl bg-white sm:rounded-[1.25rem]",
+          "cf-card-popup relative overflow-hidden rounded-2xl bg-white sm:rounded-[1.25rem]",
           "border border-[#e8e4f0]",
           "shadow-[0_28px_60px_-18px_rgba(124,58,237,0.28),0_12px_28px_-16px_rgba(15,23,42,0.12)]",
         )}

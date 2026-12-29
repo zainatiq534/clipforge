@@ -18,33 +18,11 @@ export function DashboardAppShell({ children }: DashboardAppShellProps) {
   const isEditor = Boolean(pathname?.startsWith("/dashboard/editor"));
   const isSettings = Boolean(pathname?.startsWith("/dashboard/settings"));
 
-  // Warm RSC routes + JS page chunks so sidebar clicks paint immediately
+  // Prefetch sibling routes once — cheap RSC warm, no chunk thrash.
   useEffect(() => {
     for (const item of DASHBOARD_NAV) {
       router.prefetch(item.href);
     }
-    router.prefetch("/dashboard/settings");
-    router.prefetch("/dashboard/editor");
-
-    const idle =
-      typeof window !== "undefined" && "requestIdleCallback" in window
-        ? window.requestIdleCallback.bind(window)
-        : (cb: () => void) => window.setTimeout(cb, 120);
-
-    const cancel =
-      typeof window !== "undefined" && "cancelIdleCallback" in window
-        ? window.cancelIdleCallback.bind(window)
-        : (id: number) => window.clearTimeout(id);
-
-    const id = idle(() => {
-      void import("@/components/dashboard/pages/ProjectsPage");
-      void import("@/components/dashboard/pages/UploadPage");
-      void import("@/components/dashboard/pages/ViralPage");
-      void import("@/components/dashboard/pages/SettingsPage");
-      void import("@/components/dashboard/pages/EditorPage");
-    });
-
-    return () => cancel(id as number);
   }, [router]);
 
   return (

@@ -1,8 +1,9 @@
+import "./ipv4first.js";
 import cors from "cors";
 import express from "express";
 import { env } from "./config/env.js";
 import { authRouter } from "./routes/auth.js";
-import { paddleRouter } from "./routes/paddle.js";
+import { paddleRouter, paddleWebhookRouter } from "./routes/paddle.js";
 import { uploadsRouter } from "./routes/uploads.js";
 
 const app = express();
@@ -36,7 +37,7 @@ app.use(
 app.use(
   "/billing/paddle/webhook",
   express.raw({ type: "application/json" }),
-  paddleRouter,
+  paddleWebhookRouter,
 );
 
 app.use(express.json({ limit: "2mb" }));
@@ -46,6 +47,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use("/billing/paddle", paddleRouter);
 app.use("/uploads", uploadsRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -14,10 +14,13 @@ import {
 import { MarketingAtmosphere } from "@/components/marketing/MarketingAtmosphere";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/Reveal";
 import { SectionLabel } from "@/components/ui/SectionLabel";
+import { cardPopupClass } from "@/lib/cardPopup";
 import { cn } from "@/lib/cn";
 
-const glassCard =
-  "h-full rounded-[1.5rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/75 via-[#faf5ff]/80 to-[#ede9fe]/55 p-5 shadow-[0_10px_32px_rgba(124,58,237,0.08)] backdrop-blur-xl transition-[transform,box-shadow,border-color,background-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#c4b5fd] hover:from-white/85 hover:via-[#f5f3ff]/90 hover:to-[#ede9fe]/70 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)] motion-reduce:transform-none sm:rounded-[1.65rem] sm:p-6";
+const glassCard = cn(
+  cardPopupClass,
+  "h-full rounded-[1.5rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/75 via-[#faf5ff]/80 to-[#ede9fe]/55 p-5 shadow-[0_10px_32px_rgba(124,58,237,0.08)] backdrop-blur-xl sm:rounded-[1.65rem] sm:p-6",
+);
 
 const VALUES = [
   {

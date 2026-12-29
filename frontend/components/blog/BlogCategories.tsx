@@ -107,7 +107,7 @@ export function BlogCategories({ className }: BlogCategoriesProps) {
             return (
               <article
                 key={cat.slug}
-                className="relative flex min-h-[9.5rem] flex-col rounded-[18px] border border-[#ebe6f8] bg-white p-5 shadow-[0_8px_30px_rgba(76,29,149,0.06),0_2px_8px_rgba(15,23,42,0.04)] sm:min-h-[10.25rem] sm:p-5"
+                className="cf-card-popup relative flex min-h-[9.5rem] flex-col rounded-[18px] border border-[#ebe6f8] bg-white p-5 shadow-[0_8px_30px_rgba(76,29,149,0.06),0_2px_8px_rgba(15,23,42,0.04)] sm:min-h-[10.25rem] sm:p-5"
               >
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#7c3aed] text-white shadow-[0_8px_20px_rgba(124,58,237,0.25)]">
                   <Icon className="h-5 w-5" strokeWidth={2.1} aria-hidden />

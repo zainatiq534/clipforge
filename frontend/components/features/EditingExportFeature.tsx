@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
 import {
   InstagramIcon,
@@ -11,7 +10,7 @@ import {
   UploadBadgeIcon,
   YouTubeIcon,
 } from "@/components/icons";
-import { GradientButton } from "@/components/ui/Button";
+import { StartCreatingClipsButton } from "@/components/marketing/StartCreatingClipsButton";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
@@ -164,7 +163,7 @@ function PublishStrip() {
       className="relative mt-8 w-full min-w-0 overflow-visible bg-transparent sm:mt-10"
       aria-label="Ready to publish in minutes — clips for YouTube, TikTok, Instagram, LinkedIn and more"
     >
-      <div className="relative overflow-hidden rounded-[22px] border border-[#ebe6f8] bg-white px-4 py-5 shadow-[0_10px_40px_rgba(76,29,149,0.08),0_2px_10px_rgba(15,23,42,0.04)] sm:rounded-[26px] sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+      <div className="cf-card-popup relative overflow-hidden rounded-[22px] border border-[#ebe6f8] bg-white px-4 py-5 shadow-[0_10px_40px_rgba(76,29,149,0.08),0_2px_10px_rgba(15,23,42,0.04)] sm:rounded-[26px] sm:px-6 sm:py-6 lg:px-8 lg:py-7">
         <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-center lg:gap-5 xl:gap-8">
           {/* Left — 3 phones with video */}
           <div className="relative flex w-full max-w-[280px] shrink-0 items-end justify-center sm:max-w-[300px] lg:w-[270px] xl:w-[300px]">
@@ -320,14 +319,7 @@ export function EditingExportFeature({ className }: EditingExportFeatureProps) {
             </ul>
 
             <div className="mt-8">
-              <GradientButton
-                size="lg"
-                href="#start"
-                rightIcon={<Icon icon={ArrowRight} size="md" />}
-                className="min-w-[15rem]"
-              >
-                Start Creating Clips
-              </GradientButton>
+              <StartCreatingClipsButton className="min-w-[15rem]" />
             </div>
           </div>
 

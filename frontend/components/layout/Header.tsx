@@ -65,6 +65,28 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
               href={link.href}
               prefetch
               className="group"
+              onClick={(e) => {
+                const hash = link.href.includes("#")
+                  ? link.href.slice(link.href.indexOf("#") + 1)
+                  : "";
+                if (!hash) return;
+                // Same-page hash: force scroll (Next Link often skips it).
+                if (
+                  link.href.startsWith("/#") &&
+                  (window.location.pathname === "/" ||
+                    window.location.pathname === "")
+                ) {
+                  e.preventDefault();
+                  setOpen(false);
+                  const el = document.getElementById(hash);
+                  if (el) {
+                    window.history.pushState(null, "", `/#${hash}`);
+                    el.scrollIntoView({ behavior: "auto", block: "start" });
+                  } else {
+                    softPush(router, link.href);
+                  }
+                }
+              }}
             >
               <Typography
                 as="span"
@@ -146,7 +168,25 @@ export function Header({ className, tone = "dark" }: HeaderProps) {
                 key={link.href}
                 href={link.href}
                 prefetch
-                onClick={() => setOpen(false)}
+                onClick={(e) => {
+                  setOpen(false);
+                  const hash = link.href.includes("#")
+                    ? link.href.slice(link.href.indexOf("#") + 1)
+                    : "";
+                  if (
+                    hash &&
+                    link.href.startsWith("/#") &&
+                    (window.location.pathname === "/" ||
+                      window.location.pathname === "")
+                  ) {
+                    e.preventDefault();
+                    const el = document.getElementById(hash);
+                    if (el) {
+                      window.history.pushState(null, "", `/#${hash}`);
+                      el.scrollIntoView({ behavior: "auto", block: "start" });
+                    }
+                  }
+                }}
                 className={cn(
                   "rounded-[12px] px-3 py-2.5 font-sans text-[14px] font-semibold transition-colors duration-150",
                   isLight

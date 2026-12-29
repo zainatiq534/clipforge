@@ -9,14 +9,34 @@ const AUTH_PAGES = new Set([
   "/forgot-password",
 ]);
 
+/** Cookie is `1.<expiresAtMs>` — max 7 hours from login. Legacy `1` is invalid. */
+function isSessionCookieValid(value: string | undefined): boolean {
+  if (!value) return false;
+  if (value === "1") return false;
+  if (!value.startsWith("1.")) return false;
+  const expiresAt = Number(value.slice(2));
+  if (!Number.isFinite(expiresAt) || expiresAt <= 0) return false;
+  return Date.now() < expiresAt;
+}
+
 /**
  * Session-aware redirects:
- * - Valid cookie → keep users in the app (dashboard), not marketing/auth pages
- * - No cookie on /dashboard → send to login with `next` return path
+ * - Valid cookie on `/` or auth pages → dashboard (stay in the app)
+ * - Other marketing pages stay reachable while signed in
+ * - No / expired cookie on /dashboard → send to login with `next` return path
  */
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const authed = request.cookies.get(AUTH_COOKIE)?.value === "1";
+  const cookieValue = request.cookies.get(AUTH_COOKIE)?.value;
+  const authed = isSessionCookieValid(cookieValue);
+
+  // Drop stale cookies so the next response doesn't keep a dead session.
+  const clearStaleCookie = (res: NextResponse) => {
+    if (cookieValue && !authed) {
+      res.cookies.set(AUTH_COOKIE, "", { path: "/", maxAge: 0 });
+    }
+    return res;
+  };
 
   if (authed) {
     if (AUTH_PAGES.has(pathname) || pathname === "/") {
@@ -33,10 +53,10 @@ export function middleware(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", `${pathname}${search}`);
-    return NextResponse.redirect(url);
+    return clearStaleCookie(NextResponse.redirect(url));
   }
 
-  return NextResponse.next();
+  return clearStaleCookie(NextResponse.next());
 }
 
 export const config = {

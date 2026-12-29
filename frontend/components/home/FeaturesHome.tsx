@@ -123,20 +123,15 @@ function FeatureCard({ title, description, iconSrc }: FeatureCardProps) {
   return (
     <article
       className={cn(
-        "group rounded-2xl border border-[#e9e4f5] bg-white p-4",
+        "cf-card-popup group rounded-2xl border border-[#e9e4f5] bg-white p-4",
         "shadow-[0_10px_28px_-18px_rgba(124,58,237,0.2)]",
-        "transition-[transform,box-shadow] duration-300 ease-out",
-        "hover:-translate-y-1 hover:shadow-[0_22px_40px_-16px_rgba(124,58,237,0.32)]",
-        "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
       <div
         className={cn(
-          "relative mb-3 h-11 w-11 overflow-hidden rounded-[0.85rem]",
+          "cf-icon-popup relative mb-3 h-11 w-11 overflow-hidden rounded-[0.85rem]",
           "ring-1 ring-[#ddd6fe]/80",
           "shadow-[0_6px_16px_-10px_rgba(124,58,237,0.35)]",
-          "transition-transform duration-300 group-hover:scale-105",
-          "motion-reduce:transition-none motion-reduce:group-hover:scale-100",
         )}
       >
         <AppImage

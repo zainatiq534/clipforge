@@ -10,8 +10,13 @@ import {
   signOut,
   updatePassword,
 } from "firebase/auth";
-import { getFirebaseAuth } from "@/lib/firebase";
-import { setAuthSessionCookie } from "@/lib/authSession";
+import { getFirebaseApp, getFirebaseAuth } from "@/lib/firebase";
+import {
+  clearAuthSession,
+  markAuthSessionPending,
+  startAuthSession,
+} from "@/lib/authSession";
+import { markHasAccount } from "@/lib/authRedirect";
 import { fetchMe, syncProfile, type UserProfile } from "@/lib/api";
 
 const AUTH_NEXT_KEY = "clipforge_auth_next";
@@ -45,12 +50,27 @@ function takeNextPath(): string {
   return stored?.startsWith("/") ? stored : "/dashboard";
 }
 
+/** Chrome blocks redirect result storage when authDomain ≠ app origin (localhost). */
+function redirectAuthWorksHere(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return host !== "localhost" && host !== "127.0.0.1";
+}
+
 async function finishGoogleUser(user: {
   getIdToken: () => Promise<string>;
+  getIdTokenResult: () => Promise<{ authTime: string }>;
   displayName: string | null;
   photoURL: string | null;
 }) {
-  setAuthSessionCookie(true);
+  try {
+    const token = await user.getIdTokenResult();
+    const authTimeMs = new Date(token.authTime).getTime();
+    startAuthSession(Number.isFinite(authTimeMs) ? authTimeMs : Date.now());
+  } catch {
+    startAuthSession();
+  }
+  markHasAccount();
   const idToken = await user.getIdToken();
   void syncProfile(idToken, {
     displayName: user.displayName ?? undefined,
@@ -61,19 +81,34 @@ async function finishGoogleUser(user: {
 }
 
 export async function loginWithEmail(email: string, password: string) {
-  const cred = await signInWithEmailAndPassword(
-    getFirebaseAuth(),
-    email,
-    password,
-  );
-  setAuthSessionCookie(true);
-  const idToken = await cred.user.getIdToken();
+  // Mark pending BEFORE Firebase resolves so AuthSessionSync doesn't
+  // treat the new user as an expired overnight session and sign out.
+  markAuthSessionPending();
+  try {
+    const cred = await signInWithEmailAndPassword(
+      getFirebaseAuth(),
+      email,
+      password,
+    );
+    try {
+      const token = await cred.user.getIdTokenResult();
+      const authTimeMs = new Date(token.authTime).getTime();
+      startAuthSession(Number.isFinite(authTimeMs) ? authTimeMs : Date.now());
+    } catch {
+      startAuthSession();
+    }
+    markHasAccount();
+    const idToken = await cred.user.getIdToken();
 
-  void syncProfile(idToken, { provider: "password" })
-    .catch(() => fetchMe(idToken))
-    .catch(() => null);
+    void syncProfile(idToken, { provider: "password" })
+      .catch(() => fetchMe(idToken))
+      .catch(() => null);
 
-  return { user: cred.user, idToken, profile: null as UserProfile | null };
+    return { user: cred.user, idToken, profile: null as UserProfile | null };
+  } catch (error) {
+    clearAuthSession();
+    throw error;
+  }
 }
 
 export type GoogleLoginResult =
@@ -86,16 +121,21 @@ export type GoogleLoginResult =
   | { redirected: true };
 
 /**
- * Prefer popup (with in-app blur overlay). If the browser blocks popups,
- * fall back to redirect.
+ * Prefer popup — required on localhost/Chrome (redirect silently returns null).
+ * Redirect only on real deployed hosts when the popup is blocked.
  */
 export async function loginWithGoogle(options?: {
   nextPath?: string;
 }): Promise<GoogleLoginResult> {
+  // Touch Firebase early so config/init errors surface before the popup.
+  void getFirebaseApp();
   const provider = new GoogleAuthProvider();
+  provider.addScope("email");
+  provider.addScope("profile");
   provider.setCustomParameters({ prompt: "select_account" });
   const auth = getFirebaseAuth();
   rememberNextPath(options?.nextPath);
+  markAuthSessionPending();
 
   try {
     const cred = await signInWithPopup(auth, provider);
@@ -110,16 +150,29 @@ export async function loginWithGoogle(options?: {
     };
   } catch (error) {
     const code = authErrorCode(error);
-    if (
+
+    if (code === "auth/popup-closed-by-user") {
+      clearAuthSession();
+      if (typeof window !== "undefined") {
+        sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
+        sessionStorage.removeItem(AUTH_NEXT_KEY);
+      }
+      throw error;
+    }
+
+    const popupBlocked =
       code === "auth/popup-blocked" ||
-      code === "auth/cancelled-popup-request"
-    ) {
+      code === "auth/cancelled-popup-request";
+
+    if (popupBlocked && redirectAuthWorksHere()) {
       if (typeof window !== "undefined") {
         sessionStorage.setItem(AUTH_GOOGLE_PENDING_KEY, "1");
       }
       await signInWithRedirect(auth, provider);
       return { redirected: true };
     }
+
+    clearAuthSession();
     if (typeof window !== "undefined") {
       sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
       sessionStorage.removeItem(AUTH_NEXT_KEY);
@@ -149,10 +202,11 @@ export async function completeGoogleRedirect(): Promise<{
           return { nextPath: takeNextPath() };
         }
       } catch (error) {
-        // Surface real redirect errors; clear pending flag
         if (typeof window !== "undefined") {
           sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
         }
+        // Allow a later retry after a failed attempt.
+        redirectCompletion = null;
         throw error;
       }
 
@@ -166,6 +220,11 @@ export async function completeGoogleRedirect(): Promise<{
         return { nextPath: takeNextPath() };
       }
 
+      if (pending) {
+        // Redirect completed without a session (Chrome 3P storage). Clear flag.
+        sessionStorage.removeItem(AUTH_GOOGLE_PENDING_KEY);
+      }
+
       return null;
     })();
   }
@@ -174,8 +233,8 @@ export async function completeGoogleRedirect(): Promise<{
 }
 
 export async function logout() {
+  clearAuthSession();
   await signOut(getFirebaseAuth());
-  setAuthSessionCookie(false);
 }
 
 export async function sendResetPasswordEmail(email: string) {
@@ -219,17 +278,20 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     case "auth/too-many-requests":
       return "Too many attempts. Try again later.";
     case "auth/popup-closed-by-user":
-      return "Google sign-in was cancelled.";
+      return "Google sign-in was cancelled. Click Continue with Google again and finish in the popup.";
     case "auth/popup-blocked":
-      return "Your browser blocked the Google sign-in popup. Allow popups for this site and try again.";
+    case "auth/cancelled-popup-request":
+      return "Your browser blocked the Google popup. Allow popups for localhost, then try again.";
     case "auth/unauthorized-domain":
-      return "This site’s domain isn’t allowed in Firebase Auth. Open http://localhost:3000, or add your LAN IP under Firebase Console → Authentication → Settings → Authorized domains.";
+      return "This site’s domain isn’t allowed in Firebase Auth. Open http://localhost:3000, or add your domain under Firebase Console → Authentication → Settings → Authorized domains.";
     case "auth/network-request-failed":
-      return "Can’t reach Firebase (network). Check your internet/VPN/firewall, then retry.";
+      return "Can’t reach Google/Firebase. Turn off VPN or ad-block for this tab, check your internet, then retry.";
     case "auth/operation-not-allowed":
-      return "This sign-in method is disabled. Enable Email/Password (and Google if needed) in Firebase Console → Authentication → Sign-in method.";
+      return "Google sign-in is disabled. Enable Google in Firebase Console → Authentication → Sign-in method.";
     case "auth/internal-error":
       return "Firebase had a temporary error. Wait a moment and try again.";
+    case "auth/admin-restricted-operation":
+      return "New sign-ups are restricted in Firebase. Enable account creation in Authentication settings.";
     default: {
       const message =
         error instanceof Error ? error.message : "Something went wrong.";
@@ -237,7 +299,7 @@ export function firebaseAuthErrorMessage(error: unknown): string {
         return "This site’s domain isn’t allowed in Firebase Auth. Use localhost:3000 or add the domain in Firebase Console → Authentication → Authorized domains.";
       }
       if (/network/i.test(message)) {
-        return "Can’t reach Firebase (network). Check your internet/VPN/firewall, then retry.";
+        return "Can’t reach Google/Firebase. Turn off VPN or ad-block for this tab, check your internet, then retry.";
       }
       return message;
     }

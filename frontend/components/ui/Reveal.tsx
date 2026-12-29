@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  motion,
+  useInView,
+  useReducedMotion,
+  type Variants,
+} from "framer-motion";
 import { cn } from "@/lib/cn";
 
 type RevealProps = {
@@ -44,8 +49,8 @@ function makeVariants(from: RevealProps["from"], reduced: boolean): Variants {
 
 /**
  * Soft fade/slide reveal.
- * Content stays visible until the client mounts — avoids blank hero on phones
- * when JS/hydration is slow or blocked.
+ * Uses useInView so hash jumps (e.g. /#pricing) still show content — whileInView
+ * alone often misses elements that are already on-screen after navigation.
  */
 export function Reveal({
   children,
@@ -56,29 +61,39 @@ export function Reveal({
 }: RevealProps) {
   const reduced = useReducedMotion() ?? false;
   const [ready, setReady] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(ref, {
+    once: true,
+    amount: 0.05,
+    margin: "120px 0px 120px 0px",
+  });
+  const [forceShow, setForceShow] = useState(false);
 
   useEffect(() => {
     setReady(true);
   }, []);
 
-  // SSR + first paint: always show content (no opacity:0 flash / blank phone)
+  // Safety: never leave marketing sections blank after a hash scroll.
+  useEffect(() => {
+    if (!ready || immediate || reduced) return;
+    const t = window.setTimeout(() => setForceShow(true), 700);
+    return () => window.clearTimeout(t);
+  }, [ready, immediate, reduced]);
+
   if (!ready || reduced) {
     return <div className={cn(className)}>{children}</div>;
   }
 
   const variants = makeVariants(from, false);
+  const show = immediate || inView || forceShow;
 
   return (
     <motion.div
+      ref={ref}
       className={cn(className)}
       variants={variants}
       initial="hidden"
-      {...(immediate
-        ? { animate: "show" }
-        : {
-            whileInView: "show",
-            viewport: { once: true, amount: 0.05, margin: "0px 0px -40px 0px" },
-          })}
+      animate={show ? "show" : "hidden"}
       transition={{ delay, duration: 0.32, ease }}
     >
       {children}
@@ -97,21 +112,36 @@ type StaggerProps = {
 export function Stagger({ children, className, stagger = 0.045 }: StaggerProps) {
   const reduced = useReducedMotion() ?? false;
   const [ready, setReady] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(ref, {
+    once: true,
+    amount: 0.02,
+    margin: "160px 0px 160px 0px",
+  });
+  const [forceShow, setForceShow] = useState(false);
 
   useEffect(() => {
     setReady(true);
   }, []);
 
+  useEffect(() => {
+    if (!ready || reduced) return;
+    const t = window.setTimeout(() => setForceShow(true), 500);
+    return () => window.clearTimeout(t);
+  }, [ready, reduced]);
+
   if (!ready || reduced) {
     return <div className={cn(className)}>{children}</div>;
   }
 
+  const show = inView || forceShow;
+
   return (
     <motion.div
+      ref={ref}
       className={cn(className)}
       initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, amount: 0.05, margin: "0px 0px -40px 0px" }}
+      animate={show ? "show" : "hidden"}
       variants={{
         hidden: {},
         show: {

@@ -104,9 +104,7 @@ export function FAQ({ className }: FAQProps) {
                 <StaggerItem key={item.id}>
                 <div
                   className={cn(
-                    "rounded-2xl border border-[#eceaf3] bg-white shadow-[0_4px_18px_rgba(17,24,39,0.04)] transition-[box-shadow,transform] duration-300",
-                    "hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(124,58,237,0.1)]",
-                    "motion-reduce:hover:translate-y-0",
+                    "cf-card-popup rounded-2xl border border-[#eceaf3] bg-white shadow-[0_4px_18px_rgba(17,24,39,0.04)]",
                     isOpen && "shadow-[0_8px_24px_rgba(124,58,237,0.08)]",
                   )}
                 >
@@ -158,7 +156,7 @@ export function FAQ({ className }: FAQProps) {
           </Stagger>
 
           <Reveal from="right" delay={0.1}>
-          <aside className="overflow-hidden rounded-[1.75rem] border border-[#eceaf3] bg-white shadow-[0_10px_36px_rgba(17,24,39,0.07)] sm:rounded-[2rem]">
+          <aside className="cf-card-popup overflow-hidden rounded-[1.75rem] border border-[#eceaf3] bg-white shadow-[0_10px_36px_rgba(17,24,39,0.07)] sm:rounded-[2rem]">
             <div className="relative aspect-[5/4] w-full overflow-hidden bg-[#efe8ff]">
               <img
                 src="/faq-support-hero.jpg"

@@ -19,7 +19,6 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   useCallback,
   useEffect,
@@ -34,6 +33,9 @@ import {
   fetchMe,
   fetchStorageQuota,
   updateSettings,
+  confirmPaddleCheckout,
+  createPaddleCheckout,
+  syncPaddlePlan,
   upgradeStoragePlan,
   type PlanId,
   type StorageQuotaSnapshot,
@@ -46,6 +48,7 @@ import {
   sendResetPasswordEmail,
 } from "@/lib/auth";
 import {
+  invalidateDashboardCache,
   loadDashboardBundle,
   patchDashboardCache,
   peekDashboardCache,
@@ -55,6 +58,33 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { cn } from "@/lib/cn";
 import { usePaddle } from "@/lib/usePaddle";
 import type { PaidPlanId } from "@/lib/paddle-catalog";
+
+const PENDING_PADDLE_TXN_KEY = "clipforge_paddle_txn";
+
+async function sleep(ms: number) {
+  await new Promise((r) => window.setTimeout(r, ms));
+}
+
+/** Poll Paddle confirm until the sandbox txn is completed (or give up). */
+async function confirmPaidTransaction(
+  idToken: string,
+  transactionId: string,
+) {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      return await confirmPaddleCheckout(idToken, transactionId);
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error("Confirm failed");
+      const waiting =
+        /not completed yet|409|status/i.test(lastError.message) ||
+        attempt < 9;
+      if (!waiting) break;
+      await sleep(900 + attempt * 200);
+    }
+  }
+  throw lastError ?? new Error("Could not confirm Paddle payment.");
+}
 
 type FormState = {
   displayName: string;
@@ -88,8 +118,6 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: "alerts", label: "Alerts", icon: Bell },
   { id: "account", label: "Account", icon: Shield },
 ];
-
-const spring = { type: "spring" as const, stiffness: 420, damping: 34 };
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -180,10 +208,11 @@ function ModernToggle({
           : "bg-[#e4dcf5]",
       )}
     >
-      <motion.span
-        className="block h-6 w-6 rounded-full bg-white shadow"
-        animate={{ x: on ? 20 : 0 }}
-        transition={spring}
+      <span
+        className={cn(
+          "block h-6 w-6 rounded-full bg-white shadow transition-transform duration-150",
+          on ? "translate-x-5" : "translate-x-0",
+        )}
       />
     </button>
   );
@@ -232,13 +261,7 @@ function GlassPanel({
   children: ReactNode;
 }) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="relative rounded-[28px] border border-white/60 bg-white/50 p-5 shadow-[0_18px_40px_rgba(88,28,135,0.08)] backdrop-blur-xl sm:p-7"
-    >
+    <section className="relative rounded-[28px] border border-white/60 bg-white/50 p-5 shadow-[0_18px_40px_rgba(88,28,135,0.08)] backdrop-blur-xl sm:p-7">
       <div className="mb-6 flex items-start gap-3.5">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#f3e8ff] to-[#ede9fe] text-[#9333ea] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
           <Icon className="h-5 w-5" strokeWidth={1.8} />
@@ -256,7 +279,7 @@ function GlassPanel({
         </div>
       </div>
       {children}
-    </motion.section>
+    </section>
   );
 }
 
@@ -288,7 +311,6 @@ function SaveBtn({
 export function SettingsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const reduce = useReducedMotion();
   const { openCheckout, configured: paddleConfigured } = usePaddle();
   const initialTab =
     parseSettingsTab(searchParams.get("tab")) ?? "profile";
@@ -309,17 +331,17 @@ export function SettingsPage() {
 
   const isPasswordAccount = form?.provider !== "google";
 
-  const selectTab = useCallback(
-    (next: SettingsTab) => {
-      setTab(next);
-      const href =
-        next === "profile"
-          ? "/dashboard/settings"
-          : `/dashboard/settings?tab=${next}`;
-      router.replace(href, { scroll: false });
-    },
-    [router],
-  );
+  const selectTab = useCallback((next: SettingsTab) => {
+    setTab(next);
+    // Update URL without a Next.js navigation (instant tab switches).
+    const href =
+      next === "profile"
+        ? "/dashboard/settings"
+        : `/dashboard/settings?tab=${next}`;
+    if (typeof window !== "undefined") {
+      window.history.replaceState(window.history.state, "", href);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -393,11 +415,87 @@ export function SettingsPage() {
     if (searchParams.get("tab") !== "storage") return;
     const target = document.getElementById("settings-upgrade");
     if (!target) return;
-    const t = window.setTimeout(() => {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
-    return () => window.clearTimeout(t);
+    target.scrollIntoView({ behavior: "auto", block: "start" });
   }, [loading, tab, storage, searchParams]);
+
+  // After overlay successUrl (?paid=1) or a pending txn — unlock plan via API.
+  useEffect(() => {
+    const paid = searchParams.get("paid") === "1";
+    const txnId =
+      typeof window !== "undefined"
+        ? sessionStorage.getItem(PENDING_PADDLE_TXN_KEY)
+        : null;
+    if (!paid && !txnId) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const user = getFirebaseAuth().currentUser;
+        if (!user) return;
+        setMessage("Confirming Paddle payment and unlocking your plan…");
+        const idToken = await user.getIdToken();
+        const res = txnId
+          ? await confirmPaidTransaction(idToken, txnId)
+          : await syncPaddlePlan(idToken);
+        if (cancelled) return;
+        sessionStorage.removeItem(PENDING_PADDLE_TXN_KEY);
+        invalidateDashboardCache();
+        setStorage(res.storage);
+        setForm(profileToForm(res.user));
+        patchDashboardCache({ user: res.user, storage: res.storage });
+        setMessage(`Plan unlocked — you’re on ${res.storage.planLabel}.`);
+        if (typeof window !== "undefined") {
+          window.history.replaceState(
+            window.history.state,
+            "",
+            "/dashboard/settings?tab=storage",
+          );
+        }
+        selectTab("storage");
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Payment succeeded on Paddle but ClipForge could not unlock the plan yet. Use Sync plan below.",
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, selectTab]);
+
+  const syncPlanFromPaddle = async () => {
+    setMessage(null);
+    setError(null);
+    setUpgrading("creator");
+    try {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+      const idToken = await user.getIdToken();
+      const res = await syncPaddlePlan(idToken);
+      sessionStorage.removeItem(PENDING_PADDLE_TXN_KEY);
+      invalidateDashboardCache();
+      setStorage(res.storage);
+      setForm(profileToForm(res.user));
+      patchDashboardCache({ user: res.user, storage: res.storage });
+      setMessage(`Plan unlocked — you’re on ${res.storage.planLabel}.`);
+      selectTab("storage");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not sync plan from Paddle.",
+      );
+    } finally {
+      setUpgrading(null);
+    }
+  };
 
   const save = async () => {
     if (!form) return;
@@ -456,21 +554,73 @@ export function SettingsPage() {
         return;
       }
 
+      const idToken = await user.getIdToken();
+      const { transactionId } = await createPaddleCheckout(
+        idToken,
+        planId as PaidPlanId,
+        user.email ?? undefined,
+      );
+      sessionStorage.setItem(PENDING_PADDLE_TXN_KEY, transactionId);
+
       const ok = openCheckout({
         plan: planId as PaidPlanId,
-        uid: user.uid,
+        transactionId,
         email: user.email ?? undefined,
         onCompleted: () => {
-          void load();
+          void (async () => {
+            try {
+              setMessage("Payment received — unlocking your plan…");
+              const token = await user.getIdToken();
+              const res = await confirmPaidTransaction(token, transactionId);
+              sessionStorage.removeItem(PENDING_PADDLE_TXN_KEY);
+              invalidateDashboardCache();
+              setStorage(res.storage);
+              setForm(profileToForm(res.user));
+              patchDashboardCache({ user: res.user, storage: res.storage });
+              setMessage(`Plan unlocked — you’re on ${res.storage.planLabel}.`);
+              selectTab("storage");
+            } catch (err) {
+              setError(
+                err instanceof Error
+                  ? err.message
+                  : "Paid on Paddle, but plan unlock failed. Refresh Settings.",
+              );
+              void load();
+            }
+          })();
+        },
+        onClosed: () => {
           setMessage(
-            "Payment received — your plan will unlock in a few seconds after Paddle confirms.",
+            "Checkout closed. If you already paid, ClipForge will unlock the plan shortly — stay on Settings.",
           );
+          // Still try confirm in case completed fired as closed on some browsers.
+          void (async () => {
+            try {
+              const token = await user.getIdToken();
+              const res = await confirmPaidTransaction(token, transactionId);
+              sessionStorage.removeItem(PENDING_PADDLE_TXN_KEY);
+              invalidateDashboardCache();
+              setStorage(res.storage);
+              setForm(profileToForm(res.user));
+              patchDashboardCache({ user: res.user, storage: res.storage });
+              setMessage(`Plan unlocked — you’re on ${res.storage.planLabel}.`);
+              setError(null);
+            } catch {
+              /* unpaid / still draft — ignore */
+            }
+          })();
+        },
+        onError: (detail) => {
+          setError(detail);
         },
       });
       if (!ok) {
+        sessionStorage.removeItem(PENDING_PADDLE_TXN_KEY);
         setError("Could not open Paddle checkout. Check your client token.");
       } else {
-        setMessage("Complete payment in the Paddle window to unlock this plan.");
+        setMessage(
+          "Paddle checkout opened — pay with a test card (e.g. 4242 4242 4242 4242).",
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upgrade plan.");
@@ -560,11 +710,7 @@ export function SettingsPage() {
   return (
     <div className="relative min-h-[calc(100dvh-2rem)] min-w-0 pb-32 md:pb-28">
       <div className="relative mx-auto max-w-5xl px-1 pt-1 sm:px-2 sm:pt-3">
-        <motion.header
-          initial={reduce ? false : { opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        >
+        <header>
           <div className="flex flex-wrap items-center gap-4 sm:gap-5">
             <div className="relative shrink-0">
               <div className="grid h-[4.5rem] w-[4.5rem] place-items-center rounded-[22px] bg-gradient-to-br from-[#e879f9] via-[#a855f7] to-[#7c3aed] font-[family-name:var(--font-outfit)] text-2xl font-extrabold text-white shadow-[0_16px_36px_rgba(168,85,247,0.45)]">
@@ -609,19 +755,12 @@ export function SettingsPage() {
                     type="button"
                     onClick={() => selectTab(item.id)}
                     className={cn(
-                      "relative flex flex-1 items-center justify-center gap-1.5 rounded-[16px] px-2 py-2.5 font-[family-name:var(--font-outfit)] text-[11px] font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-[13px]",
+                      "relative flex flex-1 items-center justify-center gap-1.5 rounded-[16px] px-2 py-2.5 font-[family-name:var(--font-outfit)] text-[11px] font-semibold transition-colors duration-150 sm:gap-2 sm:px-3 sm:text-[13px]",
                       active
-                        ? "text-white"
+                        ? "bg-gradient-to-r from-[#c084fc] via-[#a855f7] to-[#7c3aed] text-white shadow-[0_10px_24px_rgba(168,85,247,0.4)]"
                         : "text-[#7c6b99] hover:text-[#2a2140]",
                     )}
                   >
-                    {active ? (
-                      <motion.span
-                        layoutId="settings-tab-pill"
-                        className="absolute inset-0 rounded-[16px] bg-gradient-to-r from-[#c084fc] via-[#a855f7] to-[#7c3aed] shadow-[0_10px_24px_rgba(168,85,247,0.4)]"
-                        transition={spring}
-                      />
-                    ) : null}
                     <Icon className="relative z-10 h-4 w-4" strokeWidth={1.9} />
                     <span className="relative z-10">{item.label}</span>
                   </button>
@@ -629,7 +768,7 @@ export function SettingsPage() {
               })}
             </div>
           </div>
-        </motion.header>
+        </header>
 
         {(message || error) && (
           <p
@@ -646,7 +785,7 @@ export function SettingsPage() {
         )}
 
         <div className="mt-5">
-          <AnimatePresence initial={false}>
+          <>
             {tab === "profile" ? (
               <GlassPanel
                 key="profile"
@@ -759,11 +898,9 @@ export function SettingsPage() {
                     </span>
                   </div>
                   <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/70">
-                    <motion.div
-                      className="h-full rounded-full bg-gradient-to-r from-[#e879f9] via-[#a855f7] to-[#7c3aed]"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(100, usedPct)}%` }}
-                      transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#e879f9] via-[#a855f7] to-[#7c3aed] transition-[width] duration-300"
+                      style={{ width: `${Math.min(100, usedPct)}%` }}
                     />
                   </div>
                   <p className="mt-2 font-sans text-[12px] text-[#8b7aa8]">
@@ -794,9 +931,19 @@ export function SettingsPage() {
                 </div>
 
                 <div id="settings-upgrade" className="mt-7 scroll-mt-6">
-                  <p className="mb-3 font-[family-name:var(--font-outfit)] text-[12px] font-bold uppercase tracking-[0.12em] text-[#9b8bb8]">
-                    Upgrade storage
-                  </p>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-[family-name:var(--font-outfit)] text-[12px] font-bold uppercase tracking-[0.12em] text-[#9b8bb8]">
+                      Upgrade storage
+                    </p>
+                    <button
+                      type="button"
+                      disabled={upgrading !== null}
+                      onClick={() => void syncPlanFromPaddle()}
+                      className="inline-flex h-8 items-center rounded-full bg-white/80 px-3 font-[family-name:var(--font-outfit)] text-[11px] font-bold text-[#7c3aed] ring-1 ring-[#ddd6fe] transition hover:bg-white disabled:opacity-60"
+                    >
+                      {upgrading ? "Syncing…" : "Sync plan from Paddle"}
+                    </button>
+                  </div>
                   <div className="grid gap-3 md:grid-cols-3">
                     {storage.plans.map((plan) => (
                       <div
@@ -1070,23 +1217,19 @@ export function SettingsPage() {
 
               </GlassPanel>
             ) : null}
-          </AnimatePresence>
+          </>
         </div>
       </div>
 
       {/* Bottom dock */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-4">
-        <motion.div
-          initial={reduce ? false : { y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          className="pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-full border border-white/60 bg-white/55 px-2 py-2 pl-4 shadow-[0_18px_50px_rgba(88,28,135,0.2)] backdrop-blur-2xl"
-        >
+        <div className="pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-full border border-white/60 bg-white/55 px-2 py-2 pl-4 shadow-[0_18px_50px_rgba(88,28,135,0.2)] backdrop-blur-2xl">
           <Info className="hidden h-3.5 w-3.5 text-[#a78bfa] sm:block" />
           <p className="hidden font-sans text-[12px] text-[#7c6b99] sm:block">
             Changes save to your ClipForge account
           </p>
           <SaveBtn saving={saving} onClick={() => void save()} />
-        </motion.div>
+        </div>
       </div>
     </div>
   );

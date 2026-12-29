@@ -43,7 +43,7 @@ export function Testimonials({ className }: TestimonialsProps) {
     <section
       id="testimonials"
       className={cn(
-        "relative px-5 py-10 sm:px-8 sm:py-12 lg:py-14",
+        "relative scroll-mt-24 px-5 py-10 sm:scroll-mt-28 sm:px-8 sm:py-12 lg:py-14",
         className,
       )}
     >
@@ -107,12 +107,9 @@ function TestimonialCard({
   return (
     <article
       className={cn(
-        "relative flex h-full flex-col overflow-hidden rounded-[1.35rem] bg-white p-5 sm:rounded-[1.5rem] sm:p-6",
+        "cf-card-popup relative flex h-full flex-col overflow-hidden rounded-[1.35rem] bg-white p-5 sm:rounded-[1.5rem] sm:p-6",
         "border border-[#e9e4f5]",
         "shadow-[0_16px_40px_-20px_rgba(124,58,237,0.22)]",
-        "transition-[transform,box-shadow] duration-300 ease-out",
-        "hover:-translate-y-1 hover:shadow-[0_24px_48px_-18px_rgba(124,58,237,0.32)]",
-        "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
       <div className="relative z-10 flex items-start gap-3">

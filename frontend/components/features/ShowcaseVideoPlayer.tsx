@@ -66,7 +66,7 @@ export function ShowcaseVideoPlayer({ className }: ShowcaseVideoPlayerProps) {
   return (
     <div
       className={cn(
-        "relative aspect-[16/10] overflow-hidden rounded-2xl border-2 border-[#c4b5fd]/70 bg-[#050814] shadow-[0_0_28px_rgba(139,92,246,0.35)]",
+        "cf-media-popup relative aspect-[16/10] overflow-hidden rounded-2xl border-2 border-[#c4b5fd]/70 bg-[#050814] shadow-[0_0_28px_rgba(139,92,246,0.35)]",
         className,
       )}
     >

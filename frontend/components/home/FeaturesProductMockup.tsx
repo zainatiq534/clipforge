@@ -172,7 +172,7 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
       <div className="relative py-10 pl-9 sm:py-12 sm:pl-11 lg:py-14 lg:pl-12">
         <div
           className={cn(
-            "relative z-0 mr-[32%] flex flex-col sm:mr-[33%]",
+            "cf-media-popup relative z-0 mr-[32%] flex flex-col sm:mr-[33%]",
             "rounded-[1.35rem] bg-[#0b0d14] sm:rounded-[1.5rem]",
             "shadow-[0_28px_60px_-16px_rgba(76,29,149,0.55)]",
             "ring-1 ring-white/[0.06]",
@@ -313,7 +313,7 @@ export function FeaturesProductMockup({ className }: FeaturesProductMockupProps)
 
         <div
           className={cn(
-            "absolute inset-y-0 right-0 z-20 flex w-[33%] max-w-[11.25rem] flex-col sm:w-[34%] sm:max-w-[12rem]",
+            "cf-card-popup absolute inset-y-0 right-0 z-20 flex w-[33%] max-w-[11.25rem] flex-col sm:w-[34%] sm:max-w-[12rem]",
             "overflow-hidden rounded-[0.9rem] bg-[#12141d] sm:rounded-[1rem]",
             "border border-[#3a3f4d]",
             "shadow-[-12px_0_32px_-10px_rgba(0,0,0,0.65),0_28px_60px_-16px_rgba(76,29,149,0.45)]",

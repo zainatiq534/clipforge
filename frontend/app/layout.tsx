@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Caveat, Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthSessionSync } from "@/components/auth/AuthSessionSync";
+import { HashScroll } from "@/components/layout/HashScroll";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
@@ -33,12 +34,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-scroll-behavior="smooth"
+      data-scroll-behavior="auto"
       className={`${outfit.variable} ${plusJakarta.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="min-h-dvh bg-background font-sans text-foreground">
         <ToastProvider>
           <AuthSessionSync />
+          <HashScroll />
           <SiteShell>{children}</SiteShell>
         </ToastProvider>
       </body>

@@ -90,7 +90,7 @@ export function BlogLatestPosts({ className }: BlogLatestPostsProps) {
           {posts.map((post) => (
             <article
               key={post.slug}
-              className="flex flex-col overflow-hidden rounded-[18px] border border-[#ebe6f8] bg-white shadow-[0_8px_30px_rgba(76,29,149,0.06),0_2px_8px_rgba(15,23,42,0.04)]"
+              className="cf-card-popup flex flex-col overflow-hidden rounded-[18px] border border-[#ebe6f8] bg-white shadow-[0_8px_30px_rgba(76,29,149,0.06),0_2px_8px_rgba(15,23,42,0.04)]"
             >
               <Link
                 href={`/blog/${post.slug}`}

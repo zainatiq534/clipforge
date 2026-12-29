@@ -4,12 +4,10 @@ import {
   Eye,
   Film,
   MoreHorizontal,
-  Play,
   Scissors,
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,10 +20,12 @@ import {
 } from "react";
 import { AppPageHero } from "@/components/dashboard/AppPageHero";
 import { DashboardMotion } from "@/components/dashboard/DashboardMotion";
+import { VideoThumb } from "@/components/dashboard/VideoThumb";
 import { cn } from "@/lib/cn";
 import {
   invalidateDashboardCache,
   loadDashboardBundle,
+  peekDashboardCache,
   peekDashboardCacheStale,
 } from "@/lib/dashboardCache";
 import { softPush } from "@/lib/softNavigate";
@@ -52,13 +52,6 @@ type ProjectCard = {
 };
 
 const FILTERS: ProjectFilter[] = ["All", "Ready", "Processing", "Failed"];
-
-const filterPillSpring = {
-  type: "spring" as const,
-  stiffness: 380,
-  damping: 32,
-  mass: 0.55,
-};
 
 const GRADIENTS = [
   "from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6]",
@@ -144,7 +137,6 @@ function buildCards(
 
 export function ProjectsPage() {
   const router = useRouter();
-  const reduceMotion = useReducedMotion();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const [cards, setCards] = useState<ProjectCard[]>([]);
@@ -156,10 +148,12 @@ export function ProjectsPage() {
 
   const refresh = useCallback(async (force = false) => {
     const warm = peekDashboardCacheStale();
+    const fresh = peekDashboardCache();
     if (!force && warm) {
       setCards(buildCards(warm.uploads, warm.clips));
       setLoading(false);
-      // Respect TTL — only hit the network when the shared cache is stale.
+      // Skip network entirely while TTL is warm — makes sidebar revisits instant.
+      if (fresh) return;
       void loadDashboardBundle()
         .then((bundle) => setCards(buildCards(bundle.uploads, bundle.clips)))
         .catch(() => undefined);
@@ -279,13 +273,7 @@ export function ProjectsPage() {
                 )}
               >
                 {active ? (
-                  <motion.span
-                    layoutId="projects-filter-glass"
-                    className="pointer-events-none absolute inset-0 z-0 rounded-[14px] border border-white/70 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_22px_rgba(124,58,237,0.16)] backdrop-blur-xl"
-                    transition={
-                      reduceMotion ? { duration: 0 } : filterPillSpring
-                    }
-                  />
+                  <span className="pointer-events-none absolute inset-0 z-0 rounded-[14px] border border-white/70 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_22px_rgba(124,58,237,0.16)] backdrop-blur-xl" />
                 ) : null}
                 <span className="relative z-10">{item}</span>
               </button>
@@ -338,20 +326,12 @@ export function ProjectsPage() {
       {!loading && visible.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((project, i) => (
-            <DashboardMotion key={project.id} delay={0.16 + i * 0.04}>
-              <motion.article
-                className="group overflow-hidden rounded-[22px] bg-white p-3 shadow-[0_8px_24px_rgba(15,15,25,0.06)] outline-none ring-0"
-                whileHover={
-                  reduceMotion
-                    ? undefined
-                    : { y: -6, scale: 1.02, boxShadow: "0 18px 40px rgba(15,15,25,0.10)" }
-                }
-                transition={filterPillSpring}
-              >
+            <DashboardMotion key={project.id}>
+              <article className="group overflow-hidden rounded-[22px] bg-white p-3 shadow-[0_8px_24px_rgba(15,15,25,0.06)] outline-none ring-0 transition duration-150 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,15,25,0.10)]">
                 <button
                   type="button"
                   onClick={() => openUpload(project.id)}
-                  className="relative isolate flex h-36 w-full items-center justify-center overflow-hidden rounded-[18px] bg-[#1a1a1f] text-left"
+                  className="relative isolate block h-40 w-full overflow-hidden rounded-[18px] bg-[#1a1a1f] text-left"
                 >
                   <div
                     className={cn(
@@ -361,17 +341,11 @@ export function ProjectsPage() {
                     aria-hidden
                   />
                   {project.thumbUrl ? (
-                    <video
+                    <VideoThumb
                       src={project.thumbUrl}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      className="absolute inset-0 z-[1] h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : null}
-                  <span className="relative z-10 inline-flex h-11 w-11 items-center justify-center rounded-[14px] bg-white/90 text-[#7c3aed] shadow transition-transform duration-300 group-hover:scale-110">
-                    <Play className="h-4 w-4 fill-current" />
-                  </span>
                 </button>
 
                 <div className="relative mt-3 px-1 pb-1" ref={menuId === project.id ? menuRef : undefined}>
@@ -458,7 +432,7 @@ export function ProjectsPage() {
                     )}
                   </div>
                 </div>
-              </motion.article>
+              </article>
             </DashboardMotion>
           ))}
         </div>

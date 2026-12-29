@@ -176,7 +176,7 @@ export function ContactPage({ className }: ContactPageProps) {
         <section className="mx-auto w-full max-w-6xl px-5 pb-10 pt-0 sm:px-8 sm:pb-12 sm:pt-1">
           <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)] lg:gap-8">
             <Reveal>
-              <div className="relative overflow-hidden rounded-[1.75rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/80 via-[#faf5ff]/85 to-[#ede9fe]/50 p-5 shadow-[0_12px_40px_rgba(124,58,237,0.08)] backdrop-blur-xl sm:rounded-[2rem] sm:p-7">
+              <div className="cf-card-popup relative overflow-hidden rounded-[1.75rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/80 via-[#faf5ff]/85 to-[#ede9fe]/50 p-5 shadow-[0_12px_40px_rgba(124,58,237,0.08)] backdrop-blur-xl sm:rounded-[2rem] sm:p-7">
                 <div className="relative flex items-start justify-between gap-3">
                   <div>
                     <p className="inline-flex items-center gap-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
@@ -322,7 +322,7 @@ export function ContactPage({ className }: ContactPageProps) {
             </Reveal>
 
             <Reveal from="right" delay={0.08}>
-              <aside className="flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#ddd6fe]/80 bg-gradient-to-b from-white via-[#faf5ff] to-[#ede9fe]/40 shadow-[0_12px_40px_rgba(124,58,237,0.08)] sm:rounded-[2rem]">
+              <aside className="cf-card-popup flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#ddd6fe]/80 bg-gradient-to-b from-white via-[#faf5ff] to-[#ede9fe]/40 shadow-[0_12px_40px_rgba(124,58,237,0.08)] sm:rounded-[2rem]">
                 {/* Asset has its own rounded frame — scale past it so only the card edge shows */}
                 <div className="relative aspect-[5/4] w-full overflow-hidden bg-[#efe8ff] sm:aspect-[4/3]">
                   <img
@@ -401,8 +401,8 @@ export function ContactPage({ className }: ContactPageProps) {
               const Icon = channel.icon;
               return (
                 <StaggerItem key={channel.id}>
-                  <div className="relative overflow-hidden rounded-[1.35rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/80 via-[#faf5ff]/85 to-[#ede9fe]/60 px-4 py-4 shadow-[0_10px_32px_rgba(124,58,237,0.08)] backdrop-blur-xl transition-[transform,box-shadow,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#c4b5fd] hover:shadow-[0_16px_36px_rgba(124,58,237,0.14)] sm:px-5 sm:py-5">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] text-white shadow-[0_8px_18px_rgba(124,58,237,0.28)]">
+                  <div className="cf-card-popup relative overflow-hidden rounded-[1.35rem] border border-[#ddd6fe]/80 bg-gradient-to-br from-white/80 via-[#faf5ff]/85 to-[#ede9fe]/60 px-4 py-4 shadow-[0_10px_32px_rgba(124,58,237,0.08)] backdrop-blur-xl sm:px-5 sm:py-5">
+                    <span className="cf-icon-popup inline-flex h-10 w-10 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] text-white shadow-[0_8px_18px_rgba(124,58,237,0.28)]">
                       <Icon className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.1} />
                     </span>
                     <p className="mt-3 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#7c3aed]">

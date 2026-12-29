@@ -65,10 +65,10 @@ export function PlatformFeature({ className }: PlatformFeatureProps) {
             {cards.map((card) => (
               <div
                 key={card.title}
-                className="rounded-[16px] border border-[#e8e4f5] bg-white px-3.5 py-3.5 shadow-[0_4px_18px_rgba(15,23,42,0.04)] sm:px-4 sm:py-4"
+                className="cf-card-popup rounded-[16px] border border-[#e8e4f5] bg-white px-3.5 py-3.5 shadow-[0_4px_18px_rgba(15,23,42,0.04)] sm:px-4 sm:py-4"
               >
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#f3e8ff] text-[#8b5cf6]">
+                  <span className="cf-icon-popup inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#f3e8ff] text-[#8b5cf6]">
                     {card.icon === "hd" ? (
                       <span className="font-sans text-[11px] font-extrabold tracking-tight text-[#8b5cf6]">
                         HD

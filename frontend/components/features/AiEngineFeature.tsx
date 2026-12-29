@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   ArrowUpRight,
   Bolt,
   Layers,
@@ -7,7 +6,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiEngineShowcase } from "@/components/features/AiEngineShowcase";
-import { GradientButton } from "@/components/ui/Button";
+import { StartCreatingClipsButton } from "@/components/marketing/StartCreatingClipsButton";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
@@ -115,11 +114,11 @@ export function AiEngineFeature({ className }: AiEngineFeatureProps) {
           {featureCards.map((card) => (
             <div
               key={card.title}
-              className="rounded-[18px] bg-white px-4 py-4 shadow-[0_8px_28px_rgba(15,23,42,0.06)] sm:px-5 sm:py-5"
+              className="cf-card-popup rounded-[18px] bg-white px-4 py-4 shadow-[0_8px_28px_rgba(15,23,42,0.06)] sm:px-5 sm:py-5"
             >
               <div className="flex items-start gap-3.5">
                 <span
-                  className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center text-[#8A3FFC]"
+                  className="cf-icon-popup relative inline-flex h-12 w-12 shrink-0 items-center justify-center text-[#8A3FFC]"
                   style={{
                     background:
                       "radial-gradient(circle at center, rgba(138,63,252,0.22) 0%, rgba(243,232,255,0.45) 42%, transparent 72%)",
@@ -152,7 +151,7 @@ export function AiEngineFeature({ className }: AiEngineFeatureProps) {
         </div>
 
         {/* Stats bar — same as reference */}
-        <div className="mt-8 rounded-[22px] border border-[#ebe6f8] bg-white px-4 py-4 shadow-[0_0_0_1px_rgba(196,181,253,0.25),0_12px_36px_rgba(124,58,237,0.1)] sm:mt-10 sm:rounded-[26px] sm:px-6 sm:py-5">
+        <div className="cf-card-popup mt-8 rounded-[22px] border border-[#ebe6f8] bg-white px-4 py-4 shadow-[0_0_0_1px_rgba(196,181,253,0.25),0_12px_36px_rgba(124,58,237,0.1)] sm:mt-10 sm:rounded-[26px] sm:px-6 sm:py-5">
           <div className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-5">
             {/* Left — clips generated + thumbs */}
             <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
@@ -172,7 +171,7 @@ export function AiEngineFeature({ className }: AiEngineFeatureProps) {
                 {clipThumbs.map((src) => (
                   <span
                     key={src}
-                    className="relative h-[3.35rem] w-[3.35rem] shrink-0 overflow-hidden rounded-[11px] ring-[1.5px] ring-[#d8b4fe] sm:h-14 sm:w-14 sm:rounded-[12px]"
+                    className="cf-media-popup relative h-[3.35rem] w-[3.35rem] shrink-0 overflow-hidden rounded-[11px] ring-[1.5px] ring-[#d8b4fe] sm:h-14 sm:w-14 sm:rounded-[12px]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -187,7 +186,7 @@ export function AiEngineFeature({ className }: AiEngineFeatureProps) {
                     />
                   </span>
                 ))}
-                <span className="inline-flex h-[3.35rem] w-[3.35rem] shrink-0 flex-col items-center justify-center rounded-full border-[1.5px] border-[#c4b5fd] bg-[#f5f3ff] sm:h-14 sm:w-14">
+                <span className="cf-icon-popup inline-flex h-[3.35rem] w-[3.35rem] shrink-0 flex-col items-center justify-center rounded-full border-[1.5px] border-[#c4b5fd] bg-[#f5f3ff] sm:h-14 sm:w-14">
                   <span className="font-sans text-[12px] leading-none font-extrabold text-[#7c3aed] sm:text-[13px]">
                     +3
                   </span>
@@ -259,14 +258,7 @@ export function AiEngineFeature({ className }: AiEngineFeatureProps) {
 
         {/* CTA */}
         <div className="mt-8 flex justify-center sm:mt-9">
-          <GradientButton
-            size="lg"
-            href="#start"
-            rightIcon={<Icon icon={ArrowRight} size="md" />}
-            className="min-w-[16rem]"
-          >
-            Start Creating Clips
-          </GradientButton>
+          <StartCreatingClipsButton className="min-w-[16rem]" />
         </div>
       </div>
     </section>

@@ -152,7 +152,7 @@ const styles = [
 ] as const;
 
 const panel =
-  "rounded-[18px] bg-white shadow-[0_18px_40px_rgba(15,23,42,0.12),0_2px_8px_rgba(15,23,42,0.04)]";
+  "cf-card-popup rounded-[18px] bg-white shadow-[0_18px_40px_rgba(15,23,42,0.12),0_2px_8px_rgba(15,23,42,0.04)]";
 
 /**
  * Floating-panel captions editor — same block layout as the remove-bg reference,

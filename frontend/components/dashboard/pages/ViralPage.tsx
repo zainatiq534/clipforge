@@ -13,10 +13,12 @@ import {
 import { AppPageHero } from "@/components/dashboard/AppPageHero";
 import { DashboardHoverCard } from "@/components/dashboard/DashboardHoverCard";
 import { DashboardMotion } from "@/components/dashboard/DashboardMotion";
+import { VideoThumb } from "@/components/dashboard/VideoThumb";
 import { GradientButton } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import {
   loadDashboardBundle,
+  peekDashboardCache,
   peekDashboardCacheStale,
 } from "@/lib/dashboardCache";
 import { softPush } from "@/lib/softNavigate";
@@ -56,10 +58,12 @@ export function ViralPage() {
 
   const refresh = useCallback(async (force = false) => {
     const warm = peekDashboardCacheStale();
+    const fresh = peekDashboardCache();
     if (!force && warm) {
       setClips(warm.clips);
       setUploads(warm.uploads);
       setLoading(false);
+      if (fresh) return;
       void loadDashboardBundle()
         .then((bundle) => {
           setClips(bundle.clips);
@@ -284,15 +288,10 @@ export function ViralPage() {
                         </span>
 
                         {clip.clipUrl ? (
-                          <div className="relative hidden h-12 w-12 shrink-0 overflow-hidden rounded-[12px] bg-[#111827] sm:block">
-                            <video
-                              src={clip.clipUrl}
-                              muted
-                              playsInline
-                              preload="metadata"
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
+                          <VideoThumb
+                            src={clip.clipUrl}
+                            className="relative hidden h-12 w-12 shrink-0 rounded-[12px] sm:block"
+                          />
                         ) : null}
 
                         <div className="min-w-0">

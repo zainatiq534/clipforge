@@ -19,7 +19,7 @@ export type DashboardBundle = {
   fetchedAt: number;
 };
 
-const TTL_MS = 45_000;
+const TTL_MS = 180_000; // 3 min — keep sidebar revisits off the network
 const STORAGE_KEY = "clipforge.dashboardBundle.v1";
 
 let cache: DashboardBundle | null = null;

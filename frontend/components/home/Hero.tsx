@@ -1,8 +1,7 @@
-import { ArrowRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { HeroAuthCtas } from "@/components/home/HeroAuthCtas";
 import { PlatformPills } from "@/components/home/PlatformPills";
-import { UploadFilesPill } from "@/components/home/UploadFilesPill";
 import { Badge } from "@/components/ui/Badge";
-import { GradientButton } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Reveal } from "@/components/ui/Reveal";
 import { Typography } from "@/components/ui/Typography";
@@ -72,18 +71,7 @@ export function Hero({ className }: HeroProps) {
         </Reveal>
 
         <Reveal immediate delay={0.36}>
-          <div className="mt-7 flex w-full max-w-md flex-col items-stretch justify-center gap-3 sm:mt-8 sm:max-w-none sm:w-auto sm:flex-row sm:items-center sm:gap-4">
-            <GradientButton
-              size="lg"
-              href="#start"
-              leftIcon={<Icon icon={Sparkles} size="md" />}
-              rightIcon={<Icon icon={ArrowRight} size="md" />}
-              className="w-full justify-center sm:w-auto"
-            >
-              Start Creating Clips
-            </GradientButton>
-            <UploadFilesPill className="w-full sm:w-auto" />
-          </div>
+          <HeroAuthCtas />
         </Reveal>
       </div>
     </section>

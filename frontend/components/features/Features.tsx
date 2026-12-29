@@ -68,7 +68,7 @@ export function Features({ className }: FeaturesProps) {
             {featureItems.map((item) => (
               <FeaturesMotionItem key={item.title}>
                 <li className="flex items-start gap-3.5">
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed] shadow-sm">
+                  <span className="cf-icon-popup inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed] shadow-sm">
                     <Icon icon={item.icon} size="md" />
                   </span>
                   <div>

@@ -1,7 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Plus, Scissors, Sparkles, Upload, X } from "lucide-react";
+import { Download, Plus, Scissors, Sparkles, Upload, X } from "lucide-react";
 import {
   UploadIntakePanel,
   type UploadJobPhase,
@@ -19,11 +18,13 @@ import {
 import { CapCutTrimBar } from "@/components/dashboard/CapCutTrimBar";
 import { AppPageHero } from "@/components/dashboard/AppPageHero";
 import { DashboardMotion } from "@/components/dashboard/DashboardMotion";
+import { VideoThumb } from "@/components/dashboard/VideoThumb";
 import { GradientButton } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import {
   invalidateDashboardCache,
   loadDashboardBundle,
+  peekDashboardCache,
   peekDashboardCacheStale,
 } from "@/lib/dashboardCache";
 import { softPush } from "@/lib/softNavigate";
@@ -32,6 +33,7 @@ import {
   createManualClips,
   createViralClips,
   deleteUpload,
+  downloadClipToDevice,
   fetchPeakWindow,
   importVideoFromUrl,
   stashClipsForEditor,
@@ -42,6 +44,7 @@ import {
   type VideoUpload,
   type ViralClip,
 } from "@/lib/uploads";
+import { exportCompositedClip } from "@/lib/exportCompositedClip";
 
 type ClipMode = "ai" | "manual";
 
@@ -70,8 +73,6 @@ type DraftCrop = {
   clipUrl: string;
   title: string;
 };
-
-const ease = [0.16, 1, 0.3, 1] as const;
 
 const RATIOS: { id: ExportRatio; label: string; hint: string }[] = [
   { id: "yt-shorts", label: "YT Shorts", hint: "9:16 letterbox" },
@@ -192,7 +193,6 @@ export function UploadPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const playerRef = useRef<HTMLVideoElement>(null);
   const manualVideoRef = useRef<HTMLVideoElement>(null);
-  const reduceMotion = useReducedMotion();
 
   const [rows, setRows] = useState<RowItem[]>([]);
   const [busy, setBusy] = useState(false);
@@ -202,8 +202,11 @@ export function UploadPage() {
   // Keep AI-only while Manual is hidden
   const effectiveMode: ClipMode = SHOW_MANUAL_CLIP_MODE ? mode : "ai";
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** All known clips across uploads — used when picking a previous video in Recent uploads. */
+  const [libraryClips, setLibraryClips] = useState<ViralClip[]>([]);
   const [resultClips, setResultClips] = useState<ViralClip[]>([]);
   const [activeClip, setActiveClip] = useState<ViralClip | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [ratio, setRatio] = useState<ExportRatio>("natural");
   const [floatBatch, setFloatBatch] = useState(0);
 
@@ -251,12 +254,24 @@ export function UploadPage() {
 
   const revealClips = useCallback(
     (clips: ViralClip[]) => {
+      const uploadId = clips[0]?.uploadId;
+      if (uploadId) {
+        setLibraryClips((prev) => [
+          ...prev.filter((c) => c.uploadId !== uploadId),
+          ...clips,
+        ]);
+      }
       setResultClips(clips);
       setFloatBatch((n) => n + 1);
       if (clips[0]) playOnRight(clips[0]);
     },
     [playOnRight],
   );
+
+  const selectRecentUpload = useCallback((uploadId: string) => {
+    if (uploadId.startsWith("local-")) return;
+    setSelectedId(uploadId);
+  }, []);
 
   const applyBundleRows = useCallback(
     (bundle: { uploads: VideoUpload[]; clips: ViralClip[] }) => {
@@ -271,6 +286,7 @@ export function UploadPage() {
         const localIds = new Set(locals.map((r) => r.id));
         return [...locals, ...nextRows.filter((r) => !localIds.has(r.id))];
       });
+      setLibraryClips(bundle.clips);
       setSelectedId((prev) => {
         if (
           deepLinkUploadId &&
@@ -281,21 +297,62 @@ export function UploadPage() {
         if (prev && nextRows.some((r) => r.id === prev)) return prev;
         return nextRows.find((r) => r.status === "Ready")?.id ?? null;
       });
-      setResultClips((prev) => {
-        if (prev.length) return prev;
-        const firstUpload = nextRows[0]?.id;
-        if (!firstUpload) return prev;
-        return bundle.clips.filter((c) => c.uploadId === firstUpload);
-      });
     },
     [deepLinkUploadId],
   );
+
+  const prevSelectedUploadRef = useRef<string | null>(null);
+
+  /** When a previous upload is selected, show that video's saved clips. */
+  useEffect(() => {
+    if (!selectedId || clipping) return;
+
+    const clips = libraryClips
+      .filter((c) => c.uploadId === selectedId)
+      .slice()
+      .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+
+    setResultClips((prev) => {
+      // Keep freshly generated clips until the library refresh catches up.
+      if (
+        clips.length === 0 &&
+        prev.length > 0 &&
+        prev.every((c) => c.uploadId === selectedId)
+      ) {
+        return prev;
+      }
+      return clips;
+    });
+
+    const selectionChanged = prevSelectedUploadRef.current !== selectedId;
+    prevSelectedUploadRef.current = selectedId;
+
+    if (clips.length === 0) {
+      setActiveClip((prev) => (prev?.uploadId === selectedId ? prev : null));
+      return;
+    }
+
+    if (selectionChanged) {
+      playOnRight(clips[0]!);
+      return;
+    }
+
+    setActiveClip((prev) => {
+      if (prev && clips.some((c) => c.id === prev.id)) return prev;
+      return clips[0] ?? null;
+    });
+  }, [selectedId, libraryClips, clipping, playOnRight]);
 
   const refresh = useCallback(
     async (force = false) => {
       try {
         const warm = !force ? peekDashboardCacheStale() : null;
+        const fresh = !force ? peekDashboardCache() : null;
         if (warm) applyBundleRows(warm);
+        if (!force && fresh) {
+          setError(null);
+          return;
+        }
         const bundle = await loadDashboardBundle({ force });
         applyBundleRows(bundle);
         setError(null);
@@ -681,6 +738,7 @@ export function UploadPage() {
       await deleteUpload(id);
       invalidateDashboardCache();
       setRows((prev) => prev.filter((r) => r.id !== id));
+      setLibraryClips((prev) => prev.filter((c) => c.uploadId !== id));
       if (selectedId === id) setSelectedId(null);
       if (activeClip?.uploadId === id) setActiveClip(null);
       setResultClips((prev) => prev.filter((c) => c.uploadId !== id));
@@ -814,6 +872,10 @@ export function UploadPage() {
           title: c.title,
         })),
       );
+      setLibraryClips((prev) => [
+        ...prev.filter((c) => c.uploadId !== readyTarget.id),
+        ...clips,
+      ]);
       setResultClips(clips);
       if (clips[0]) playOnRight(clips[0]);
     } catch (err) {
@@ -827,6 +889,9 @@ export function UploadPage() {
       void refresh();
     }
   };
+
+  const clipsReady =
+    effectiveMode === "ai" ? resultClips.length > 0 : draftCrops.length > 0;
 
   const continueToEditor = () => {
     const clipsForEditor =
@@ -862,6 +927,65 @@ export function UploadPage() {
       uploadId: clipsForEditor[0]?.uploadId,
     });
     softPush(router, "/dashboard/editor");
+  };
+
+  /** Same PC download path as the editor — composite ratio then save file. */
+  const exportSelectedClip = async () => {
+    setError(null);
+    let url = "";
+    let fileName = "clipforge-clip";
+    let durationSec = 30;
+
+    if (effectiveMode === "ai") {
+      const clip = activeClip ?? resultClips[0] ?? null;
+      if (!clip?.clipUrl) {
+        setError("Select a clip first, then export.");
+        return;
+      }
+      url = clip.clipUrl;
+      fileName =
+        clip.title?.trim() ||
+        clip.hook?.trim() ||
+        `clipforge-short-${clip.rank ?? 1}`;
+      durationSec = Math.max(
+        0.5,
+        clip.durationSec || round1(clip.endSec - clip.startSec) || 30,
+      );
+    } else {
+      const draft =
+        (manualCenter !== "full"
+          ? draftCrops.find((d) => d.id === manualCenter)
+          : null) ?? draftCrops[0];
+      if (!draft?.clipUrl) {
+        setError("Add a crop first, then export.");
+        return;
+      }
+      url = draft.clipUrl;
+      fileName = draft.title?.trim() || "clipforge-manual-clip";
+      durationSec = Math.max(0.5, round1(draft.endSec - draft.startSec) || 30);
+    }
+
+    setExporting(true);
+    try {
+      // Same pipeline as editor export (ratio letterbox → file download).
+      try {
+        await exportCompositedClip({
+          videoUrl: url,
+          fileName,
+          ratio,
+          durationSec,
+          layers: [],
+        });
+      } catch {
+        await downloadClipToDevice({ url, fileName, ratio });
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not export this clip.",
+      );
+    } finally {
+      setExporting(false);
+    }
   };
 
   const readyCount = rows.filter((r) => r.status === "Ready").length;
@@ -997,66 +1121,50 @@ export function UploadPage() {
               {/* AI: viral clip cards */}
               {effectiveMode === "ai" ? (
                 <div className="mt-3 grid min-h-[148px] grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <AnimatePresence mode="popLayout">
-                    {resultClips.length ? (
-                      resultClips.map((clip, index) => (
-                        <motion.button
-                          key={`${floatBatch}-${clip.id}`}
-                          type="button"
-                          initial={
-                            reduceMotion
-                              ? false
-                              : { opacity: 0, y: -36 - index * 8 }
-                          }
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.75,
-                            ease,
-                            delay: reduceMotion ? 0 : 0.08 + index * 0.1,
-                          }}
-                          onClick={() => playOnRight(clip)}
-                          className={cn(
-                            "overflow-hidden rounded-[16px] border bg-[#faf5ff] text-left transition hover:-translate-y-0.5",
-                            activeClip?.id === clip.id
-                              ? "border-[#8b5cf6] shadow-md"
-                              : "border-transparent",
-                          )}
-                        >
-                          <div className="aspect-video bg-black">
-                            <video
-                              className="h-full w-full object-contain"
-                              src={clip.clipUrl}
-                              muted
-                              playsInline
-                              preload="metadata"
-                            />
-                          </div>
-                          <div className="p-2.5">
-                            <p className="font-sans text-[9px] font-bold tracking-wide text-[#7c3aed] uppercase">
-                              Viral · #{clip.rank ?? index + 1}
-                              {clip.viralScore
-                                ? ` · ${Math.round(clip.viralScore)}`
-                                : ""}
-                            </p>
-                            <p className="mt-0.5 line-clamp-2 font-sans text-[11px] font-semibold text-[#111827]">
-                              {clip.title}
-                            </p>
-                            <p className="mt-0.5 font-sans text-[9px] text-[#7a738c]">
-                              {formatTs(clip.startSec)}–{formatTs(clip.endSec)}
-                            </p>
-                          </div>
-                        </motion.button>
-                      ))
-                    ) : (
-                      <div className="col-span-full flex items-center justify-center rounded-[16px] border border-dashed border-[#ddd6fe] bg-[#faf5ff]/70 px-4 py-10 text-center">
-                        <p className="font-sans text-[12px] text-[#7a738c]">
-                          {clipping
-                            ? "Finding most-watched + viral clips…"
+                  {resultClips.length ? (
+                    resultClips.map((clip, index) => (
+                      <button
+                        key={`${floatBatch}-${clip.id}`}
+                        type="button"
+                        onClick={() => playOnRight(clip)}
+                        className={cn(
+                          "overflow-hidden rounded-[16px] border bg-[#faf5ff] text-left transition hover:-translate-y-0.5",
+                          activeClip?.id === clip.id
+                            ? "border-[#8b5cf6] shadow-md"
+                            : "border-transparent",
+                        )}
+                      >
+                        <VideoThumb
+                          src={clip.clipUrl}
+                          className="aspect-video w-full"
+                        />
+                        <div className="p-2.5">
+                          <p className="font-sans text-[9px] font-bold tracking-wide text-[#7c3aed] uppercase">
+                            Viral · #{clip.rank ?? index + 1}
+                            {clip.viralScore
+                              ? ` · ${Math.round(clip.viralScore)}`
+                              : ""}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 font-sans text-[11px] font-semibold text-[#111827]">
+                            {clip.title}
+                          </p>
+                          <p className="mt-0.5 font-sans text-[9px] text-[#7a738c]">
+                            {formatTs(clip.startSec)}–{formatTs(clip.endSec)}
+                          </p>
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="col-span-full flex items-center justify-center rounded-[16px] border border-dashed border-[#ddd6fe] bg-[#faf5ff]/70 px-4 py-10 text-center">
+                      <p className="font-sans text-[12px] text-[#7a738c]">
+                        {clipping
+                          ? "Finding most-watched + viral clips…"
+                          : selectedId
+                            ? "No saved clips for this upload yet — use Retry AI clipping"
                             : "No AI clips yet — press Start AI clipping"}
-                        </p>
-                      </div>
-                    )}
-                  </AnimatePresence>
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 /* Manual: Clipchamp-style — crops left-up, video, colorful timeline */
@@ -1082,92 +1190,67 @@ export function UploadPage() {
                             Crops
                           </p>
                           <div className="flex max-h-[220px] flex-col gap-2 overflow-y-auto sm:max-h-[260px]">
-                            <AnimatePresence initial={false}>
-                              {draftCrops.length === 0 ? (
-                                <motion.p
-                                  key="empty"
-                                  initial={{ opacity: 0 }}
-                                  animate={{ opacity: 1 }}
-                                  className="rounded-[12px] border border-dashed border-[#c4b5fd] bg-white/60 px-2 py-4 text-center font-sans text-[10px] leading-snug text-[#6b6680]"
+                            {draftCrops.length === 0 ? (
+                              <p className="rounded-[12px] border border-dashed border-[#c4b5fd] bg-white/60 px-2 py-4 text-center font-sans text-[10px] leading-snug text-[#6b6680]">
+                                Crops float here after you add them
+                              </p>
+                            ) : (
+                              draftCrops.map((draft, index) => (
+                                <button
+                                  key={draft.id}
+                                  type="button"
+                                  onClick={() => playDraftInCenter(draft)}
+                                  className={cn(
+                                    "overflow-hidden rounded-[12px] border-2 bg-white text-left shadow-sm transition",
+                                    manualCenter === draft.id
+                                      ? "border-[#8b5cf6] shadow-[0_8px_20px_rgba(139,92,246,0.35)]"
+                                      : "border-white/80 hover:border-[#c4b5fd]",
+                                  )}
                                 >
-                                  Crops float here after you add them
-                                </motion.p>
-                              ) : (
-                                draftCrops.map((draft, index) => {
-                                  return (
-                                    <motion.button
-                                      key={draft.id}
-                                      type="button"
-                                      layout
-                                      initial={
-                                        reduceMotion
-                                          ? false
-                                          : {
-                                              opacity: 0,
-                                              x: 40,
-                                              y: 28,
-                                              scale: 0.92,
-                                            }
+                                  <div className="relative overflow-hidden bg-black">
+                                    <LetterboxPlayer
+                                      src={draft.clipUrl}
+                                      ratio={ratio}
+                                      controls={false}
+                                      muted
+                                      className={
+                                        ratio === "natural"
+                                          ? "!rounded-none !max-h-none w-full"
+                                          : "!rounded-none !max-h-[140px] !w-full !max-w-none"
                                       }
-                                      animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-                                      exit={{ opacity: 0, scale: 0.9 }}
-                                      transition={{ duration: 0.55, ease }}
-                                      onClick={() => playDraftInCenter(draft)}
-                                      className={cn(
-                                        "overflow-hidden rounded-[12px] border-2 bg-white text-left shadow-sm transition",
-                                        manualCenter === draft.id
-                                          ? "border-[#8b5cf6] shadow-[0_8px_20px_rgba(139,92,246,0.35)]"
-                                          : "border-white/80 hover:border-[#c4b5fd]",
-                                      )}
+                                    />
+                                    <span className="absolute top-1 left-1 z-10 rounded-[6px] bg-black/50 px-1.5 py-0.5 font-sans text-[8px] font-bold text-white">
+                                      {index + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      className="absolute top-1 right-1 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
+                                      aria-label="Remove crop"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDraftCrops((prev) =>
+                                          prev.filter((d) => d.id !== draft.id),
+                                        );
+                                        setManualCenter((cur) =>
+                                          cur === draft.id ? "full" : cur,
+                                        );
+                                      }}
                                     >
-                                      <div className="relative overflow-hidden bg-black">
-                                        <LetterboxPlayer
-                                          src={draft.clipUrl}
-                                          ratio={ratio}
-                                          controls={false}
-                                          muted
-                                          className={
-                                            ratio === "natural"
-                                              ? "!rounded-none !max-h-none w-full"
-                                              : "!rounded-none !max-h-[140px] !w-full !max-w-none"
-                                          }
-                                        />
-                                        <span className="absolute top-1 left-1 z-10 rounded-[6px] bg-black/50 px-1.5 py-0.5 font-sans text-[8px] font-bold text-white">
-                                          {index + 1}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          className="absolute top-1 right-1 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
-                                          aria-label="Remove crop"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setDraftCrops((prev) =>
-                                              prev.filter(
-                                                (d) => d.id !== draft.id,
-                                              ),
-                                            );
-                                            setManualCenter((cur) =>
-                                              cur === draft.id ? "full" : cur,
-                                            );
-                                          }}
-                                        >
-                                          <X className="h-3 w-3" />
-                                        </button>
-                                      </div>
-                                      <div className="bg-white px-1.5 py-1">
-                                        <p className="font-sans text-[9px] font-bold text-[#5b21b6]">
-                                          Crop {index + 1}
-                                        </p>
-                                        <p className="font-sans text-[8px] text-[#7a738c]">
-                                          {formatTs(draft.startSec)}–
-                                          {formatTs(draft.endSec)}
-                                        </p>
-                                      </div>
-                                    </motion.button>
-                                  );
-                                })
-                              )}
-                            </AnimatePresence>
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                  <div className="bg-white px-1.5 py-1">
+                                    <p className="font-sans text-[9px] font-bold text-[#5b21b6]">
+                                      Crop {index + 1}
+                                    </p>
+                                    <p className="font-sans text-[8px] text-[#7a738c]">
+                                      {formatTs(draft.startSec)}–
+                                      {formatTs(draft.endSec)}
+                                    </p>
+                                  </div>
+                                </button>
+                              ))
+                            )}
                           </div>
                         </div>
 
@@ -1303,21 +1386,24 @@ export function UploadPage() {
                       selectedId === item.id &&
                         "bg-[#ede9fe]/90 ring-2 ring-[#8b5cf6]/45",
                     )}
-                    onClick={() => {
-                      if (item.id.startsWith("local-")) return;
-                      setSelectedId(item.id);
-                    }}
+                    onClick={() => selectRecentUpload(item.id)}
                   >
-                    <div className="min-w-0">
-                      <p className="truncate font-sans text-[11px] font-semibold text-[#111827]">
-                        {item.name}
-                      </p>
-                      <p className="font-sans text-[9px] text-[#7a738c]">
-                        {item.size}
-                        {item.status === "Uploading" && item.progress != null
-                          ? ` · ${item.progress}%`
-                          : ""}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <VideoThumb
+                        src={item.clipUrl || item.secureUrl}
+                        className="h-11 w-[4.25rem] shrink-0 rounded-[10px]"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-sans text-[11px] font-semibold text-[#111827]">
+                          {item.name}
+                        </p>
+                        <p className="font-sans text-[9px] text-[#7a738c]">
+                          {item.size}
+                          {item.status === "Uploading" && item.progress != null
+                            ? ` · ${item.progress}%`
+                            : ""}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <span
@@ -1399,13 +1485,13 @@ export function UploadPage() {
               </div>
             )}
 
-            {/* Export ratio + continue — bottom of Recent uploads */}
+            {/* Export ratio + export / editor — bottom of Recent uploads */}
             <div className="mt-4 border-t border-[#ede9fe] pt-3">
               <p className="font-sans text-[11px] font-bold text-[#111827]">
                 Export ratio
               </p>
               <p className="font-sans text-[10px] text-[#7a738c]">
-                Black bars only — video is never cropped
+                Pick a clip + ratio, then export now or open the editor
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {RATIOS.map((r) => (
@@ -1425,19 +1511,26 @@ export function UploadPage() {
                   </button>
                 ))}
               </div>
-              <GradientButton
-                size="sm"
-                fullWidth
-                className="mt-3 from-[#6366f1] via-[#8b5cf6] to-[#a78bfa]"
-                disabled={
-                  effectiveMode === "ai"
-                    ? !resultClips.length
-                    : draftCrops.length === 0
-                }
-                onClick={continueToEditor}
-              >
-                Continue with editor
-              </GradientButton>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <GradientButton
+                  size="sm"
+                  fullWidth
+                  className="from-[#6366f1] via-[#8b5cf6] to-[#a78bfa]"
+                  disabled={!clipsReady || exporting || busy || clipping}
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                  onClick={() => void exportSelectedClip()}
+                >
+                  {exporting ? "Exporting…" : "Export now"}
+                </GradientButton>
+                <button
+                  type="button"
+                  disabled={!clipsReady || exporting || busy || clipping}
+                  onClick={continueToEditor}
+                  className="inline-flex h-9 w-full items-center justify-center rounded-full border border-[#ddd6fe] bg-white px-3 font-sans text-[12px] font-semibold text-[#5b21b6] transition hover:bg-[#f5f3ff] disabled:opacity-50"
+                >
+                  Continue with editor
+                </button>
+              </div>
             </div>
           </section>
         </DashboardMotion>

@@ -201,6 +201,18 @@ export function buildClipAttachmentUrl(clipUrl: string, fileName: string) {
   }
 }
 
+function triggerBlobDownload(blob: Blob, fileName: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objectUrl;
+  a.download = fileName;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+}
+
 /** Download a clip MP4 to the user's device, baked to the selected export ratio. */
 export async function downloadClipToDevice(input: {
   url: string;
@@ -219,32 +231,28 @@ export async function downloadClipToDevice(input: {
   const fileName = sanitizeDownloadName(`${input.fileName}${ratioSuffix}`);
   const exportUrl = buildExportClipUrl(input.url, ratio);
   const attachmentUrl = buildClipAttachmentUrl(exportUrl, fileName);
+  const API_BASE =
+    process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:4000";
+  const proxyUrl = `${API_BASE}/uploads/media-proxy?url=${encodeURIComponent(exportUrl)}`;
 
-  try {
-    const res = await fetch(attachmentUrl, { mode: "cors" });
-    if (!res.ok) throw new Error(`Download failed (${res.status})`);
-    const blob = await res.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = objectUrl;
-    a.download = fileName;
-    a.rel = "noopener";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(objectUrl);
-    return;
-  } catch {
-    // Cross-origin / CORS fallback — Cloudinary fl_attachment still triggers save.
-    const a = document.createElement("a");
-    a.href = attachmentUrl;
-    a.download = fileName;
-    a.target = "_blank";
-    a.rel = "noopener";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+  // Always fetch → blob → save. Never open a new browser tab (R2/CDN links play inline).
+  const candidates = [attachmentUrl, exportUrl, proxyUrl];
+  let lastError: Error | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(candidate, { mode: "cors" });
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blob = await res.blob();
+      if (blob.size < 500) throw new Error("Download produced an empty file.");
+      triggerBlobDownload(blob, fileName);
+      return;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error("Download failed.");
+    }
   }
+
+  throw lastError ?? new Error("Could not download this clip to your PC.");
 }
 
 type SignResponse = {

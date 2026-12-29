@@ -201,7 +201,7 @@ function OriginalVideoCard() {
     <div className="w-full">
       <div
         className={cn(
-          "relative overflow-hidden rounded-[1.15rem] bg-[#0b0d14] sm:rounded-[1.35rem]",
+          "cf-media-popup relative overflow-hidden rounded-[1.15rem] bg-[#0b0d14] sm:rounded-[1.35rem]",
           "shadow-[0_22px_50px_-18px_rgba(76,29,149,0.35)]",
           "ring-1 ring-[#c4b5fd]/35",
         )}
@@ -451,7 +451,7 @@ function ViralClipCard({
   icon,
 }: (typeof clips)[number]) {
   return (
-    <article className="flex min-w-0 flex-col">
+    <article className="cf-card-popup flex min-w-0 flex-col">
       <div
         className={cn(
           "relative overflow-hidden rounded-[0.85rem] sm:rounded-[1rem]",

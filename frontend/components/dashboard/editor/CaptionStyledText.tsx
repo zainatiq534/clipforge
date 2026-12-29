@@ -127,7 +127,7 @@ export function CaptionPackPreviewCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        "group relative w-full overflow-hidden rounded-[12px] p-2.5 text-left transition duration-150",
+        "group relative w-full overflow-hidden rounded-[14px] p-3 text-left transition duration-150",
         selected
           ? "ring-2 ring-[#8b5cf6] ring-offset-1 ring-offset-[#f5f3ff]"
           : "ring-1 ring-[#ddd6fe] hover:ring-[#c4b5fd]",
@@ -140,8 +140,8 @@ export function CaptionPackPreviewCard({
         </span>
       ) : null}
       <div
-        className="flex min-h-[52px] flex-wrap items-center justify-center gap-x-1 px-1"
-        style={captionLineCss({ ...style, fontSize: Math.min(style.fontSize, 28) })}
+        className="flex min-h-[64px] flex-wrap items-center justify-center gap-x-1 px-1"
+        style={captionLineCss({ ...style, fontSize: Math.min(style.fontSize, 30) })}
       >
         {words.map((w, i) => {
           const display = applyTextCase(w, style.textCase);

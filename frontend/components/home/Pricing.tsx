@@ -3,6 +3,7 @@ import { PricingCta } from "@/components/home/PricingCta";
 import { AppImage } from "@/components/ui/Image";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/Reveal";
 import { SectionLabel } from "@/components/ui/SectionLabel";
+import { cardPopupClass } from "@/lib/cardPopup";
 import { cn } from "@/lib/cn";
 
 const plans = [
@@ -68,7 +69,8 @@ export function Pricing({ className }: PricingProps) {
     <section
       id="pricing"
       className={cn(
-        "relative px-5 py-10 sm:px-8 sm:py-12 lg:py-14",
+        // scroll-mt keeps the section under the fixed header on /#pricing jumps
+        "relative scroll-mt-24 px-5 py-10 sm:scroll-mt-28 sm:px-8 sm:py-12 lg:py-14",
         className,
       )}
     >
@@ -139,12 +141,11 @@ function PricingCard({ plan }: { plan: Plan }) {
   return (
     <article
       className={cn(
-        "relative flex h-full flex-col rounded-[1.75rem] p-6 sm:rounded-[2rem] sm:p-7 lg:p-8",
-        "transition-[transform,box-shadow] duration-300 ease-out",
-        "hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        cardPopupClass,
+        "flex h-full flex-col rounded-[1.75rem] p-6 sm:rounded-[2rem] sm:p-7 lg:p-8",
         plan.featured
-          ? "border-2 border-[#7c3aed] bg-[#faf5ff] shadow-[0_12px_40px_rgba(124,58,237,0.12)] hover:shadow-[0_20px_48px_rgba(124,58,237,0.2)]"
-          : "border border-[#eceaf3] bg-white shadow-[0_8px_30px_rgba(17,24,39,0.06)] hover:shadow-[0_16px_40px_rgba(17,24,39,0.1)]",
+          ? "border-2 border-[#7c3aed] bg-[#faf5ff] shadow-[0_12px_40px_rgba(124,58,237,0.12)]"
+          : "border border-[#eceaf3] bg-white shadow-[0_8px_30px_rgba(17,24,39,0.06)]",
       )}
     >
       {plan.featured ? (

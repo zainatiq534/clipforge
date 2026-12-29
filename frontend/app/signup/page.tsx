@@ -60,7 +60,7 @@ export default function SignupPage() {
               />
             </div>
 
-            <div className="relative z-10 pl-[5.75rem] pr-[6.5rem] sm:pl-[6.5rem] sm:pr-[7rem] lg:pl-14 lg:pr-20">
+            <div className="relative z-10 pl-[6.5rem] pr-[5.75rem] sm:pl-[7.25rem] sm:pr-[6.25rem] lg:pl-20 lg:pr-16 xl:pl-24">
               <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-[#e6d5ff] bg-white/80 px-2.5 py-1 font-sans text-[10px] font-extrabold tracking-[0.08em] text-[#7c35df] uppercase">
                 <Sparkles className="h-3 w-3" strokeWidth={2.2} aria-hidden />
                 Your Creative Workspace

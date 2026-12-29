@@ -12,8 +12,10 @@ export type EditorLayoutSkeletonProps = {
   modeTabs?: ReactNode;
   /** Left work stack (caption list / packs / tools) */
   work?: ReactNode;
-  /** Middle inspector column (media / selection) */
+  /** Optional middle inspector column (hidden by default for wider styles) */
   inspector?: ReactNode;
+  /** When true, shows the inspector column */
+  showInspector?: boolean;
   /** Preview column header (undo/redo chips) */
   previewHeader?: ReactNode;
   /** Video stage content (video + overlays) */
@@ -41,19 +43,29 @@ export function EditorLayoutSkeleton({
   modeTabs,
   work,
   inspector,
+  showInspector = false,
   previewHeader,
   previewStage,
   playerBar,
   timeline,
-  timelineH = 220,
+  timelineH = 200,
   inspectorW = 280,
   previewW = 420,
   landscape = false,
   className,
 }: EditorLayoutSkeletonProps) {
+  const withInspector = Boolean(showInspector && inspector);
+  const withTabs = Boolean(modeTabs);
   return (
     <div
-      className={["editor-shell", className].filter(Boolean).join(" ")}
+      className={[
+        "editor-shell",
+        withTabs ? "has-tabs" : "",
+        withInspector ? "has-inspector" : "",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={
         {
           "--timeline-h": `${timelineH}px`,
@@ -67,16 +79,20 @@ export function EditorLayoutSkeleton({
         <div className="editor-header-right">{headerRight}</div>
       </header>
 
-      <div className="editor-mode-tabs-wrap">
-        <nav className="editor-mode-tabs" aria-label="Editor modes">
-          {modeTabs}
-        </nav>
-      </div>
+      {modeTabs ? (
+        <div className="editor-mode-tabs-wrap">
+          <nav className="editor-mode-tabs" aria-label="Editor modes">
+            {modeTabs}
+          </nav>
+        </div>
+      ) : null}
 
       <div className="editor-grid">
         <div className="editor-left-stack editor-panel">{work}</div>
 
-        <aside className="editor-inspector editor-panel">{inspector}</aside>
+        {withInspector ? (
+          <aside className="editor-inspector editor-panel">{inspector}</aside>
+        ) : null}
 
         <section className="editor-video-col editor-panel">
           {previewHeader ? (

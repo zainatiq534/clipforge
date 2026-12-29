@@ -129,11 +129,8 @@ function StepCard({
   return (
     <article
       className={cn(
-        "group relative flex h-full min-h-[17.5rem] w-full flex-col rounded-[1.5rem] bg-white px-4 pt-8 pb-6 sm:px-5",
+        "cf-card-popup group relative flex h-full min-h-[17.5rem] w-full flex-col rounded-[1.5rem] bg-white px-4 pt-8 pb-6 sm:px-5",
         "shadow-[0_18px_40px_-18px_rgba(124,58,237,0.22)]",
-        "transition-[transform,box-shadow] duration-300 ease-out",
-        "hover:-translate-y-1.5 hover:shadow-[0_28px_55px_-16px_rgba(124,58,237,0.38)]",
-        "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
       <span
@@ -148,11 +145,8 @@ function StepCard({
 
       <div
         className={cn(
-          "relative mb-5 h-[6.5rem] w-[6.5rem] shrink-0 overflow-hidden rounded-[1.25rem]",
+          "cf-media-popup relative mb-5 h-[6.5rem] w-[6.5rem] shrink-0 overflow-hidden rounded-[1.25rem]",
           "bg-[#e6ebfc]",
-          "transition-transform duration-300 ease-out",
-          "group-hover:scale-[1.05]",
-          "motion-reduce:transition-none motion-reduce:group-hover:scale-100",
         )}
       >
         <AppImage

@@ -59,10 +59,16 @@ export function SiteShell({ children }: SiteShellProps) {
   );
 
   useEffect(() => {
+    // Don't burn bandwidth/CPU prefetching marketing while inside the app.
+    if (APP_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )) {
+      return;
+    }
     for (const href of MARKETING_PREFETCH) {
       router.prefetch(href);
     }
-  }, [router]);
+  }, [pathname, router]);
 
   if (isApp) {
     return <>{children}</>;

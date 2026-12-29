@@ -103,7 +103,7 @@ export function PublishAnywhere({ className }: PublishAnywhereProps) {
                 >
                   <span
                     className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-[0.75rem] border-2 bg-white sm:h-10 sm:w-10 sm:rounded-[0.85rem]",
+                      "cf-icon-popup inline-flex h-9 w-9 items-center justify-center rounded-[0.75rem] border-2 bg-white sm:h-10 sm:w-10 sm:rounded-[0.85rem]",
                       p.border,
                       p.glow,
                     )}

@@ -10,9 +10,8 @@ type GoogleAuthOverlayProps = {
 };
 
 /**
- * Full-viewport blur veil for Google sign-in.
- * Google account picking still happens on Google’s secure page (required),
- * but ClipForge first shows this modal backdrop instead of a browser popup.
+ * Full-viewport blur veil after Google auth succeeds (or during redirect).
+ * The Google account picker itself opens in a popup / Google page.
  */
 export function GoogleAuthOverlay({
   open,

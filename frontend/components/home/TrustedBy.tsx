@@ -143,11 +143,8 @@ function AudienceCard({ title, description, image, badge }: AudienceCardProps) {
   return (
     <article
       className={cn(
-        "group rounded-[1.35rem] bg-white p-3.5",
+        "cf-card-popup group rounded-[1.35rem] bg-white p-3.5",
         "shadow-[0_18px_40px_-18px_rgba(124,58,237,0.28)]",
-        "transition-[transform,box-shadow] duration-300 ease-out",
-        "hover:-translate-y-1.5 hover:shadow-[0_28px_55px_-16px_rgba(124,58,237,0.42)]",
-        "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
       <div className="relative overflow-hidden rounded-[1rem]">

@@ -96,7 +96,7 @@ export function FullyCustomizable({ className }: FullyCustomizableProps) {
                 >
                   <span
                     className={cn(
-                      "inline-flex h-14 w-14 items-center justify-center rounded-[1.15rem] sm:h-16 sm:w-16 sm:rounded-[1.25rem]",
+                      "cf-icon-popup inline-flex h-14 w-14 items-center justify-center rounded-[1.15rem] sm:h-16 sm:w-16 sm:rounded-[1.25rem]",
                       FEATURE_WRAP,
                     )}
                   >

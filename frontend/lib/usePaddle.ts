@@ -1,37 +1,70 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { initializePaddle, type Paddle, type PaddleEventData } from "@paddle/paddle-js";
 import {
   isPaddleCheckoutReady,
   PADDLE_CLIENT_TOKEN,
   PADDLE_ENV,
-  priceIdFor,
   type PaidPlanId,
 } from "@/lib/paddle-catalog";
 
 type OpenCheckoutOpts = {
   plan: PaidPlanId;
-  uid: string;
+  /** Paddle transaction id from POST /billing/paddle/checkout */
+  transactionId: string;
   email?: string;
   onCompleted?: () => void;
+  onClosed?: () => void;
+  onError?: (message: string) => void;
 };
 
 export function usePaddle() {
   const [paddle, setPaddle] = useState<Paddle | null>(null);
+  const pendingRef = useRef<{
+    onCompleted?: () => void;
+    onClosed?: () => void;
+    onError?: (message: string) => void;
+  } | null>(null);
 
   useEffect(() => {
     if (!PADDLE_CLIENT_TOKEN) return;
     let live = true;
+
+    const onEvent = (event: PaddleEventData) => {
+      const pending = pendingRef.current;
+      if (!pending) return;
+
+      if (event.name === "checkout.completed") {
+        pending.onCompleted?.();
+        pendingRef.current = null;
+        return;
+      }
+
+      if (event.name === "checkout.closed") {
+        pending.onClosed?.();
+        pendingRef.current = null;
+        return;
+      }
+
+      if (event.name === "checkout.error") {
+        const detail =
+          typeof event.data === "object" &&
+          event.data &&
+          "error" in event.data &&
+          typeof (event.data as { error?: { detail?: string } }).error?.detail ===
+            "string"
+            ? (event.data as { error: { detail: string } }).error.detail
+            : "Paddle checkout error";
+        pending.onError?.(detail);
+        pendingRef.current = null;
+      }
+    };
+
     void initializePaddle({
       environment: PADDLE_ENV,
       token: PADDLE_CLIENT_TOKEN,
-      eventCallback: (event) => {
-        if (event.name === "checkout.completed") {
-          // Handled per-open via opts; global refresh can be added later
-          void event;
-        }
-      },
+      eventCallback: onEvent,
     })
       .then((instance) => {
         if (live && instance) setPaddle(instance);
@@ -39,19 +72,25 @@ export function usePaddle() {
       .catch((err) => {
         console.warn("[paddle] init failed", err);
       });
+
     return () => {
       live = false;
+      pendingRef.current = null;
     };
   }, []);
 
   const openCheckout = useCallback(
     (opts: OpenCheckoutOpts) => {
-      const priceId = priceIdFor(opts.plan);
-      if (!paddle || !priceId) return false;
+      if (!paddle || !opts.transactionId) return false;
+
+      pendingRef.current = {
+        onCompleted: opts.onCompleted,
+        onClosed: opts.onClosed,
+        onError: opts.onError,
+      };
 
       paddle.Checkout.open({
-        items: [{ priceId, quantity: 1 }],
-        customData: { uid: opts.uid },
+        transactionId: opts.transactionId,
         ...(opts.email ? { customer: { email: opts.email } } : {}),
         settings: {
           displayMode: "overlay",
@@ -63,8 +102,6 @@ export function usePaddle() {
         },
       });
 
-      // Soft success path — webhook is source of truth for plan unlock
-      window.setTimeout(() => opts.onCompleted?.(), 2500);
       return true;
     },
     [paddle],

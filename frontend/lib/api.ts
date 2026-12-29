@@ -230,3 +230,50 @@ export function upgradeStoragePlan(idToken: string, planId: PlanId) {
     },
   );
 }
+
+/** Creates a Paddle Billing transaction — shows up in the sandbox/live dashboard. */
+export function createPaddleCheckout(
+  idToken: string,
+  planId: Exclude<PlanId, "free">,
+  email?: string,
+) {
+  return apiFetch<{
+    transactionId: string;
+    planId: Exclude<PlanId, "free">;
+    environment: string;
+  }>("/billing/paddle/checkout", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ planId, ...(email ? { email } : {}) }),
+  });
+}
+
+/** Unlock plan after checkout.completed by verifying the txn with Paddle API. */
+export function confirmPaddleCheckout(idToken: string, transactionId: string) {
+  return apiFetch<{
+    ok: boolean;
+    planId: Exclude<PlanId, "free">;
+    transactionId: string;
+    user: UserProfile;
+    storage: StorageQuotaSnapshot;
+  }>("/billing/paddle/confirm", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ transactionId }),
+  });
+}
+
+/** Find latest completed Paddle payment for this user and unlock the plan. */
+export function syncPaddlePlan(idToken: string) {
+  return apiFetch<{
+    ok: boolean;
+    planId: Exclude<PlanId, "free">;
+    transactionId: string;
+    user: UserProfile;
+    storage: StorageQuotaSnapshot;
+  }>("/billing/paddle/sync", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({}),
+  });
+}

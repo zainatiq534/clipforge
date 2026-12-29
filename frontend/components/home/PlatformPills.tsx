@@ -22,7 +22,7 @@ export function PlatformPills({ className }: PlatformPillsProps) {
     >
       {platforms.map((platform) => (
         <li key={platform.name}>
-          <span className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-white/90 backdrop-blur-sm">
+          <span className="cf-icon-popup inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-white/90 backdrop-blur-sm">
             {platform.icon}
             <Typography as="span" variant="caption" tone="white" className="text-[0.8rem]">
               {platform.name}

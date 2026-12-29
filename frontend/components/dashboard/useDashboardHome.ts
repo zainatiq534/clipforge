@@ -115,16 +115,23 @@ export function useDashboardHome(): DashboardHomeData {
     const remembered = peekDashboardCacheStale();
     const hasPaint = Boolean(remembered);
 
-    const revalidateQuietly = async () => {
-      const fresh = peekDashboardCache();
-      const needProfile = !fresh?.user || !fresh?.storage;
-      // Skip network when TTL-fresh and profile already cached.
-      if (!needProfile && fresh) return;
+    if (!force && (warm || remembered)) {
+      if (!mounted.current) return;
+      applyBundle((warm ?? remembered)!, {
+        setUser,
+        setStorage,
+        setUploads,
+        setClips,
+      });
+      setLoading(false);
+      // Only revalidate when TTL expired or profile/quota missing.
+      const needProfile = !warm?.user || !warm?.storage;
+      if (warm && !needProfile) return;
       setRefreshing(true);
       try {
         const idToken = await authUser.getIdToken();
         const bundle = await loadDashboardBundle({
-          force: needProfile || !fresh,
+          force: needProfile || !warm,
           idToken,
         });
         if (!mounted.current) return;
@@ -135,18 +142,6 @@ export function useDashboardHome(): DashboardHomeData {
       } finally {
         if (mounted.current) setRefreshing(false);
       }
-    };
-
-    if (!force && (warm || remembered)) {
-      if (!mounted.current) return;
-      applyBundle((warm ?? remembered)!, {
-        setUser,
-        setStorage,
-        setUploads,
-        setClips,
-      });
-      setLoading(false);
-      await revalidateQuietly();
       return;
     }
 

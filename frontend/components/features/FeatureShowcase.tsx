@@ -41,7 +41,7 @@ export function FeatureShowcase({ className }: FeatureShowcaseProps) {
   return (
     <div className={cn("relative mx-auto w-full max-w-[480px] lg:max-w-none", className)}>
       {/* Dark glass app window — hero theme */}
-      <div className="relative z-10 overflow-hidden rounded-[22px] border border-white/15 bg-[#0d1020]/85 shadow-[0_24px_80px_rgba(99,102,241,0.28)] backdrop-blur-md">
+      <div className="cf-media-popup relative z-10 overflow-hidden rounded-[22px] border border-white/15 bg-[#0d1020]/85 shadow-[0_24px_80px_rgba(99,102,241,0.28)] backdrop-blur-md">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             <AppImage
@@ -69,7 +69,7 @@ export function FeatureShowcase({ className }: FeatureShowcaseProps) {
           <div className="min-w-0">
             <ShowcaseVideoPlayer />
 
-            <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 backdrop-blur-sm">
+            <div className="cf-card-popup mt-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 backdrop-blur-sm">
               <div className="flex h-10 items-end gap-[2px]">
                 {Array.from({ length: 48 }).map((_, i) => {
                   const h = 20 + ((i * 17) % 55);
@@ -104,7 +104,7 @@ export function FeatureShowcase({ className }: FeatureShowcaseProps) {
             </div>
           </div>
 
-          <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+          <div className="cf-card-popup min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
             <Typography as="p" variant="label" tone="purple" className="tracking-wide">
               Best Moments Found
             </Typography>
@@ -112,7 +112,7 @@ export function FeatureShowcase({ className }: FeatureShowcaseProps) {
               {moments.map((m) => (
                 <li
                   key={m.time}
-                  className="relative rounded-xl border border-white/10 bg-[#0d1020]/70 p-2 shadow-[0_8px_24px_rgba(5,8,20,0.35)]"
+                  className="cf-card-popup relative rounded-xl border border-white/10 bg-[#0d1020]/70 p-2 shadow-[0_8px_24px_rgba(5,8,20,0.35)]"
                 >
                   <span
                     className={cn(

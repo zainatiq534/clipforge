@@ -3,13 +3,12 @@ import { CaptionsFeature } from "@/components/features/CaptionsFeature";
 import { Features } from "@/components/features/Features";
 import { FeaturesLightCanvas } from "@/components/features/FeaturesLightCanvas";
 import { FeaturesMotion } from "@/components/features/FeaturesMotion";
-import { Hero } from "@/components/home/Hero";
 import { AiEngineFeature } from "@/components/features/AiEngineFeature";
 import { EditingExportFeature } from "@/components/features/EditingExportFeature";
 import { PlatformFeature } from "@/components/features/PlatformFeature";
 import { ReframeFeature } from "@/components/features/ReframeFeature";
 import { BackgroundImage } from "@/components/ui/Image";
-import { FloatingClips } from "@/components/home/FloatingClips";
+import { Typography } from "@/components/ui/Typography";
 
 export const metadata: Metadata = {
   title: "Features — ClipForge",
@@ -20,15 +19,40 @@ export const metadata: Metadata = {
 export default function FeaturesPage() {
   return (
     <>
-      {/* Home hero — dark theme */}
-      <div className="relative flex min-h-dvh flex-col overflow-x-clip">
+      {/* Half-height hero — same bg, title only */}
+      <div className="relative flex min-h-[50dvh] flex-col overflow-x-clip">
         <div className="absolute inset-0 overflow-hidden" aria-hidden>
           <BackgroundImage src="/hero-bg.jpg" />
         </div>
-        <FloatingClips />
 
-        <div className="relative z-10 flex min-h-dvh flex-col pt-20">
-          <Hero />
+        <div className="relative z-10 flex min-h-[50dvh] flex-col items-center justify-center px-4 pt-20 pb-10 sm:px-8">
+          <h1 className="flex items-center justify-center gap-3 text-center sm:gap-4">
+            <span
+              className="h-px w-7 bg-white/75 sm:w-10"
+              aria-hidden
+            />
+            <Typography
+              as="span"
+              variant="display"
+              tone="gradient"
+              className="text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.5rem]"
+            >
+              Features
+            </Typography>
+            <span
+              className="h-px w-7 bg-white/75 sm:w-10"
+              aria-hidden
+            />
+          </h1>
+          <Typography
+            as="p"
+            variant="body"
+            tone="muted"
+            className="mt-4 max-w-xl px-1 text-center text-pretty text-[0.95rem] sm:mt-5 sm:text-lg"
+          >
+            Everything you need to turn long videos into scroll-stopping clips —
+            AI clipping, captions, reframing, and export for every platform.
+          </Typography>
         </div>
       </div>
 

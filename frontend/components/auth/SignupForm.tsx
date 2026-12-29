@@ -76,10 +76,14 @@ export function SignupForm({ compact = false }: SignupFormProps) {
   }, [router, toastError]);
 
   async function onGoogleClick() {
-    setGoogleBusy(true);
+    const pending = loginWithGoogle({ nextPath });
     try {
-      const result = await loginWithGoogle({ nextPath });
-      if (result.redirected) return;
+      const result = await pending;
+      if (result.redirected) {
+        setGoogleBusy(true);
+        return;
+      }
+      setGoogleBusy(true);
       toastSuccess("Signed in", "Welcome to ClipForge.");
       softReplace(router, nextPath);
     } catch (error) {
@@ -139,7 +143,7 @@ export function SignupForm({ compact = false }: SignupFormProps) {
       });
       await loginWithEmail(email.trim(), password);
       toastSuccess("Account created", "Welcome to ClipForge.");
-      softReplace(router, nextPath);
+      window.location.assign(nextPath);
     } catch (error) {
       const text = firebaseAuthErrorMessage(error);
       toastError("Couldn’t create account", text);
@@ -153,7 +157,7 @@ export function SignupForm({ compact = false }: SignupFormProps) {
     <>
       <GoogleAuthOverlay
         open={googleBusy}
-        message="Connecting securely with Google…"
+        message="Finishing Google sign-in…"
       />
       <section
         className={cn(

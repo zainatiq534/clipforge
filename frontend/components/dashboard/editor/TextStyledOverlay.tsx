@@ -81,7 +81,7 @@ export function TextStylePreviewCard({
       onDragStart={onDragStart}
       onClick={onSelect}
       className={cn(
-        "flex aspect-[4/3] cursor-grab flex-col items-center justify-center rounded-[14px] border px-2 text-center transition active:cursor-grabbing",
+        "flex aspect-[5/4] cursor-grab flex-col items-center justify-center rounded-[14px] border px-2.5 text-center transition active:cursor-grabbing",
         selected
           ? "border-[#8b5cf6] ring-2 ring-[#8b5cf6]/35"
           : "border-[#ddd6fe] hover:border-[#c4b5fd]",
@@ -90,7 +90,7 @@ export function TextStylePreviewCard({
       title={pack.label}
     >
       <span style={textPreviewCss(style, pack.design)}>{sample}</span>
-      <span className="mt-1.5 font-sans text-[9px] font-semibold tracking-wide text-white/80 drop-shadow">
+      <span className="mt-1.5 font-sans text-[10px] font-semibold tracking-wide text-white/85 drop-shadow">
         {pack.label}
       </span>
     </button>

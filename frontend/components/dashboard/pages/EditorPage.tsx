@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Captions,
-  Crop,
   Pause,
   Play,
   Redo2,
@@ -10,7 +8,6 @@ import {
   SkipForward,
   Sparkles,
   Trash2,
-  Type,
   Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,10 +17,6 @@ import {
   type TimelineBlock,
 } from "@/components/dashboard/EditorTimeline";
 import { EditorLayoutSkeleton } from "@/components/dashboard/editor-layout-skeleton/EditorLayoutSkeleton";
-import {
-  EDITOR_BTN_ACCENT,
-  EDITOR_BTN_GHOST,
-} from "@/components/dashboard/editor/editorUi";
 import {
   VideoOverlayBox,
   type OverlayTransform,
@@ -70,8 +63,14 @@ const PLAYER_GHOST =
 const PLAYER_ACCENT =
   "inline-flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6] text-white shadow-[0_8px_18px_rgba(99,102,241,0.35)]";
 
-type EditorTool = "text" | "captions" | "reframe";
+type EditorPanel = "text" | "captions" | "ratio";
 type CaptionAlign = "left" | "center";
+
+const PANEL_TABS: { id: EditorPanel; label: string }[] = [
+  { id: "text", label: "Text" },
+  { id: "captions", label: "Captions" },
+  { id: "ratio", label: "Ratio" },
+];
 
 type CaptionLine = {
   id: string;
@@ -104,16 +103,6 @@ type LayerSnapshot = {
 };
 
 const HISTORY_LIMIT = 40;
-
-const TOOLS: {
-  id: EditorTool;
-  label: string;
-  icon: typeof Type;
-}[] = [
-  { id: "text", label: "Text", icon: Type },
-  { id: "captions", label: "Captions", icon: Captions },
-  { id: "reframe", label: "Crop", icon: Crop },
-];
 
 const RATIO_LABEL: Record<ExportRatio, string> = {
   natural: "Natural",
@@ -166,7 +155,7 @@ export function EditorPage() {
   const [appliedRatio, setAppliedRatio] = useState<ExportRatio>("natural");
   const [ratioFlash, setRatioFlash] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [activeTool, setActiveTool] = useState<EditorTool>("text");
+  const [activePanel, setActivePanel] = useState<EditorPanel>("text");
   const [captionAlign, setCaptionAlign] = useState<CaptionAlign>("center");
   const [captions, setCaptions] = useState<CaptionLine[]>([]);
   const [captionsVisible, setCaptionsVisible] = useState(true);
@@ -201,11 +190,11 @@ export function EditorPage() {
   const editHistoryArmed = useRef(false);
 
   useEffect(() => {
-    if (activeTool !== "text") return;
+    if (activePanel !== "text") return;
     for (const pack of visibleTextStyles.slice(0, 24)) {
       ensureGoogleFont(pack.style.fontFamily);
     }
-  }, [activeTool, visibleTextStyles]);
+  }, [activePanel, visibleTextStyles]);
 
   useEffect(() => {
     try {
@@ -845,31 +834,38 @@ export function EditorPage() {
           </div>
         </>
       }
-      modeTabs={TOOLS.map((tool) => (
-        <button
-          key={tool.id}
-          type="button"
-          className="editor-mode-tab"
-          data-active={activeTool === tool.id}
-          onClick={() => setActiveTool(tool.id)}
-        >
-          {tool.label}
-        </button>
-      ))}
       work={
         <>
-          <div className="flex h-10 shrink-0 items-center border-b border-[var(--ed-line)] px-3">
-            <h2 className="ed-panel-label">{TOOLS.find((t) => t.id === activeTool)?.label}</h2>
+          <div className="shrink-0 border-b border-[var(--ed-line)] px-2.5 py-1.5">
+            <div
+              className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--ed-raised)] p-0.5"
+              role="tablist"
+              aria-label="Editor panel"
+            >
+              {PANEL_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activePanel === tab.id}
+                  onClick={() => setActivePanel(tab.id)}
+                  className={cn(
+                    "h-7 rounded-[8px] font-sans text-[11px] font-bold transition",
+                    activePanel === tab.id
+                      ? "bg-white text-[var(--ed-text-2)] shadow-sm"
+                      : "text-[var(--ed-text-3)] hover:text-[var(--ed-text-2)]",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="silk-scroll min-h-0 flex-1 overflow-y-auto p-3">
-            {activeTool === "text" && (
-              <>
-                <h2 className="font-sans text-[14px] font-extrabold text-[var(--ed-text-1)]">
-                  Text styles
-                </h2>
-                <p className="mt-1 font-sans text-[11px] text-[var(--ed-text-2)]">
-                  Lykhaari-style fonts · sizes · shapes · colors. Drag onto the
-                  Text track or click to add at the playhead.
+            {activePanel === "text" ? (
+              <section>
+                <p className="font-sans text-[11px] text-[var(--ed-text-2)]">
+                  Drag onto the Text track or click to add at the playhead.
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {TEXT_STYLE_FILTER_TAGS.map((tag) => (
@@ -888,7 +884,33 @@ export function EditorPage() {
                     </button>
                   ))}
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 pr-0.5">
+                {selectedText ? (
+                  <div className="mt-3 rounded-[12px] border border-[var(--ed-line)] bg-[var(--ed-raised)] p-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-sans text-[10px] font-bold text-[var(--ed-accent)]">
+                        {getTextStylePack(selectedText.styleId)?.label ??
+                          "Text"}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => deleteSelected()}
+                        className="inline-flex items-center gap-1 rounded-[8px] bg-[#fee2e2] px-2 py-1 font-sans text-[10px] font-bold text-[#b91c1c]"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete
+                      </button>
+                    </div>
+                    <input
+                      value={selectedText.text}
+                      onFocus={armEditHistory}
+                      onChange={(e) =>
+                        updateTextContent(selectedText.id, e.target.value)
+                      }
+                      className="mt-1.5 w-full rounded-[10px] border border-[var(--ed-line)] bg-[var(--ed-field)] px-2.5 py-2 font-sans text-[13px] font-semibold text-[var(--ed-text-1)] outline-none focus:border-[#8b5cf6]"
+                    />
+                  </div>
+                ) : null}
+                <div className="mt-3 grid grid-cols-2 gap-2.5 pr-0.5 md:grid-cols-3">
                   {visibleTextStyles.map((pack) => (
                     <TextStylePreviewCard
                       key={pack.id}
@@ -905,50 +927,17 @@ export function EditorPage() {
                     />
                   ))}
                 </div>
-                {selectedText ? (
-                  <div className="mt-3 rounded-[14px] bg-[var(--ed-raised)] p-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-sans text-[10px] font-bold text-[var(--ed-accent)]">
-                        {getTextStylePack(selectedText.styleId)?.label ??
-                          "Selected text"}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => deleteSelected()}
-                        className="inline-flex items-center gap-1 rounded-[10px] bg-[#fee2e2] px-2 py-1 font-sans text-[10px] font-bold text-[#b91c1c]"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        Delete
-                      </button>
-                    </div>
-                    <input
-                      value={selectedText.text}
-                      onFocus={armEditHistory}
-                      onChange={(e) =>
-                        updateTextContent(selectedText.id, e.target.value)
-                      }
-                      className="mt-1.5 w-full rounded-[10px] border border-[var(--ed-line)] bg-[var(--ed-field)] px-2.5 py-2 font-sans text-[12px] font-semibold text-[var(--ed-text-1)] outline-none focus:border-[#8b5cf6]"
-                    />
-                  </div>
-                ) : null}
-              </>
-            )}
+              </section>
+            ) : null}
 
-            {activeTool === "captions" && (
-              <>
-                <h2 className="font-sans text-[16px] font-extrabold text-[var(--ed-text-1)]">
-                  Captions
-                </h2>
-                <p className="mt-1 font-sans text-[12px] text-[var(--ed-text-2)]">
-                  Generate with Whisper · pick a caption pack · drag Caps to
-                  crop.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+            {activePanel === "captions" ? (
+              <section>
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setCaptionAlign("left")}
                     className={cn(
-                      "rounded-[10px] px-2.5 py-1.5 font-sans text-[11px] font-semibold transition duration-150",
+                      "rounded-[8px] px-2 py-0.5 font-sans text-[10px] font-semibold transition duration-150",
                       captionAlign === "left"
                         ? "bg-[var(--ed-field)] text-[var(--ed-text-2)] shadow-sm"
                         : "bg-[var(--ed-raised)] text-[var(--ed-text-2)]/80",
@@ -960,7 +949,7 @@ export function EditorPage() {
                     type="button"
                     onClick={() => setCaptionAlign("center")}
                     className={cn(
-                      "rounded-[10px] px-2.5 py-1.5 font-sans text-[11px] font-semibold transition duration-150",
+                      "rounded-[8px] px-2 py-0.5 font-sans text-[10px] font-semibold transition duration-150",
                       captionAlign === "center"
                         ? "bg-[var(--ed-field)] text-[var(--ed-text-2)] shadow-sm"
                         : "bg-[var(--ed-raised)] text-[var(--ed-text-2)]/80",
@@ -971,59 +960,68 @@ export function EditorPage() {
                   <button
                     type="button"
                     onClick={() => setCaptionsVisible((v) => !v)}
-                    className="rounded-[10px] bg-[var(--ed-field)] px-2.5 py-1.5 font-sans text-[11px] font-semibold text-[var(--ed-text-2)] shadow-sm"
+                    className="rounded-[8px] bg-[var(--ed-field)] px-2 py-0.5 font-sans text-[10px] font-semibold text-[var(--ed-text-2)] shadow-sm"
                   >
                     {captionsVisible ? "Visible" : "Hidden"}
                   </button>
+                  <button
+                    type="button"
+                    title="Generate English captions"
+                    disabled={generating || !active?.clipUrl}
+                    onClick={() => void generateCaptions()}
+                    className="ml-auto inline-flex h-7 items-center gap-1 rounded-[8px] bg-gradient-to-r from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6] px-2 font-sans text-[10px] font-bold text-white disabled:opacity-50"
+                  >
+                    {generating ? null : <Sparkles className="h-3 w-3" />}
+                    {generating ? "…" : "Generate"}
+                  </button>
                 </div>
-
-                <div className="mt-4">
-                  <p className="font-sans text-[10px] font-bold tracking-wide text-[var(--ed-accent)] uppercase">
-                    Caption styles
+                {captionError ? (
+                  <p className="mt-1.5 font-sans text-[10px] font-semibold text-[#b91c1c]">
+                    {captionError}
                   </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {CAPTION_PACK_FILTER_TAGS.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => setCaptionPackTag(tag)}
-                        className={cn(
-                          "rounded-full px-2 py-0.5 font-sans text-[10px] font-semibold transition",
-                          captionPackTag === tag
-                            ? "bg-[#8b5cf6] text-white"
-                            : "bg-[var(--ed-raised)] text-[var(--ed-text-2)]",
-                        )}
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-2 grid max-h-[220px] grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
-                    {visibleCaptionPacks.map((pack) => (
-                      <CaptionPackPreviewCard
-                        key={pack.id}
-                        pack={pack}
-                        selected={activeCaptionPackId === pack.id}
-                        onSelect={() => {
-                          setActiveCaptionPackId(pack.id);
-                          const next = styleFromPack(pack);
-                          setCaptionAlign(
-                            next.align === "left" ? "left" : "center",
-                          );
-                          setCaptions((prev) =>
-                            prev.map((c) => ({
-                              ...c,
-                              xPct: next.xPercent ?? c.xPct,
-                              yPct: next.yPercent ?? c.yPct,
-                            })),
-                          );
-                        }}
-                      />
-                    ))}
-                  </div>
+                ) : null}
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {CAPTION_PACK_FILTER_TAGS.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setCaptionPackTag(tag)}
+                      className={cn(
+                        "rounded-full px-2 py-0.5 font-sans text-[10px] font-semibold transition",
+                        captionPackTag === tag
+                          ? "bg-[#8b5cf6] text-white"
+                          : "bg-[var(--ed-raised)] text-[var(--ed-text-2)]",
+                      )}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2.5 pr-0.5 md:grid-cols-3">
+                  {visibleCaptionPacks.map((pack) => (
+                    <CaptionPackPreviewCard
+                      key={pack.id}
+                      pack={pack}
+                      selected={activeCaptionPackId === pack.id}
+                      onSelect={() => {
+                        setActiveCaptionPackId(pack.id);
+                        const next = styleFromPack(pack);
+                        setCaptionAlign(
+                          next.align === "left" ? "left" : "center",
+                        );
+                        setCaptions((prev) =>
+                          prev.map((c) => ({
+                            ...c,
+                            xPct: next.xPercent ?? c.xPct,
+                            yPct: next.yPercent ?? c.yPct,
+                          })),
+                        );
+                      }}
+                    />
+                  ))}
                 </div>
                 {selectedCaption ? (
-                  <div className="mt-3 rounded-[12px] bg-[var(--ed-raised)] p-2.5 shadow-sm ring-1 ring-[#ddd6fe]">
+                  <div className="mt-3 rounded-[12px] border border-[var(--ed-line)] bg-[var(--ed-raised)] p-2.5">
                     <p className="font-sans text-[10px] font-bold tracking-wide text-[var(--ed-accent)] uppercase">
                       Selected caption
                     </p>
@@ -1109,16 +1107,13 @@ export function EditorPage() {
                     })
                   )}
                 </div>
-              </>
-            )}
+              </section>
+            ) : null}
 
-            {activeTool === "reframe" && (
-              <>
-                <h2 className="font-sans text-[16px] font-extrabold text-[var(--ed-text-1)]">
-                  Crop · Ratio
-                </h2>
-                <p className="mt-1 font-sans text-[12px] text-[var(--ed-text-2)]">
-                  Select a ratio, then Apply. Letterbox only — never cropped.
+            {activePanel === "ratio" ? (
+              <section>
+                <p className="font-sans text-[11px] text-[var(--ed-text-2)]">
+                  Letterbox only — never cropped.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {(
@@ -1140,7 +1135,7 @@ export function EditorPage() {
                           : "bg-[var(--ed-raised)]/60 text-[var(--ed-text-2)]/80",
                       )}
                     >
-                      {RATIO_LABEL[id].split(" ")[0]}
+                      {RATIO_LABEL[id]}
                     </button>
                   ))}
                 </div>
@@ -1155,7 +1150,7 @@ export function EditorPage() {
                 ) : null}
                 <button
                   type="button"
-                  className={cn(EDITOR_BTN_ACCENT, "mt-3 w-full")}
+                  className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-[10px] bg-gradient-to-r from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6] font-sans text-[12px] font-bold text-white disabled:opacity-50"
                   disabled={draftRatio === appliedRatio}
                   onClick={applyRatio}
                 >
@@ -1163,95 +1158,10 @@ export function EditorPage() {
                     ? "Ratio applied"
                     : "Apply reframe"}
                 </button>
-              </>
-            )}
-            </div>
-            {activeTool === "captions" ? (
-              <div className="shrink-0 border-t border-[#ddd6fe] bg-white/70 p-3">
-                {captionError ? (
-                  <p className="mb-2 font-sans text-[11px] font-semibold text-[#b91c1c]">
-                    {captionError}
-                  </p>
-                ) : null}
-                <button
-                  type="button"
-                  className={cn(EDITOR_BTN_ACCENT, "w-full")}
-                  disabled={generating || !active?.clipUrl}
-                  onClick={() => void generateCaptions()}
-                >
-                  {generating ? null : <Sparkles className="h-3.5 w-3.5" />}
-                  {generating
-                    ? "Transcribing…"
-                    : "Generate English captions"}
-                </button>
-              </div>
+              </section>
             ) : null}
-          </>
-      }
-      inspector={
-        <div className="editor-inspector-body silk-scroll">
-          <p className="ed-panel-label mb-2">Media</p>
-          <p className="mb-2 font-sans text-[11px] text-[var(--ed-text-3)]">
-            Select a short to load the preview.
-          </p>
-          <div className="mb-4 space-y-2">
-            {clipCards.map((clip, i) => (
-              <button
-                key={clip.id}
-                type="button"
-                onClick={() => {
-                  if ("clipUrl" in clip && clip.clipUrl) selectClip(clip.id);
-                }}
-                className={cn(
-                  "w-full rounded-[12px] px-3 py-2.5 text-left font-sans text-[12px] font-semibold",
-                  active?.id === clip.id
-                    ? "bg-[var(--ed-accent)] text-[var(--ed-accent-ink)]"
-                    : "bg-[var(--ed-raised)] text-[var(--ed-text-2)]",
-                )}
-              >
-                Short {i + 1}
-                <span className="mt-0.5 block truncate text-[10px] font-normal opacity-80">
-                  {clip.title}
-                </span>
-              </button>
-            ))}
           </div>
-
-          {selectedText ? (
-            <div className="rounded-[12px] bg-[var(--ed-raised)] p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-sans text-[10px] font-bold text-[var(--ed-accent)]">
-                  {getTextStylePack(selectedText.styleId)?.label ?? "Text"}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => deleteSelected()}
-                  className="inline-flex items-center gap-1 rounded-[8px] bg-[#fee2e2] px-2 py-1 font-sans text-[10px] font-bold text-[#b91c1c]"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  Delete
-                </button>
-              </div>
-              <input
-                value={selectedText.text}
-                onFocus={armEditHistory}
-                onChange={(e) =>
-                  updateTextContent(selectedText.id, e.target.value)
-                }
-                className="mt-1.5 w-full rounded-[10px] border border-[var(--ed-line)] bg-[var(--ed-field)] px-2.5 py-2 font-sans text-[12px] font-semibold text-[var(--ed-text-1)] outline-none focus:border-[#8b5cf6]"
-              />
-            </div>
-          ) : selectedCaption ? (
-            <div className="rounded-[12px] bg-[var(--ed-raised)] p-2.5">
-              <p className="font-sans text-[10px] font-bold text-[var(--ed-accent)]">
-                Selected caption
-              </p>
-              <p className="mt-1 font-sans text-[11px] text-[var(--ed-text-2)]">
-                Corner dots resize · side dots wrap lines.
-              </p>
-            </div>
-          ) : null}
-        </div>
+        </>
       }
       previewHeader={
         <>

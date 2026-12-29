@@ -1,12 +1,11 @@
 import {
-  ArrowRight,
   AudioLines,
   Pencil,
   Sparkles,
   Type,
 } from "lucide-react";
 import { CaptionsShowcase } from "@/components/features/CaptionsShowcase";
-import { GradientButton } from "@/components/ui/Button";
+import { StartCreatingClipsButton } from "@/components/marketing/StartCreatingClipsButton";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
@@ -63,8 +62,11 @@ export function CaptionsFeature({ className }: CaptionsFeatureProps) {
 
           <ul className="mt-6 space-y-3.5">
             {items.map((item) => (
-              <li key={item.title} className="flex items-start gap-3.5">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#f3e8ff] text-[#7c3aed]">
+              <li
+                key={item.title}
+                className="cf-card-popup flex items-start gap-3.5 rounded-2xl border border-[#ebe6f8] bg-white/90 px-3.5 py-3 shadow-[0_6px_20px_rgba(124,58,237,0.06)]"
+              >
+                <span className="cf-icon-popup inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#f3e8ff] text-[#7c3aed]">
                   <Icon icon={item.icon} size="md" />
                 </span>
                 <div>
@@ -80,14 +82,7 @@ export function CaptionsFeature({ className }: CaptionsFeatureProps) {
           </ul>
 
           <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-            <GradientButton
-              size="lg"
-              href="#start"
-              rightIcon={<Icon icon={ArrowRight} size="md" />}
-              className="w-full rounded-full sm:w-auto"
-            >
-              Start Creating Clips
-            </GradientButton>
+            <StartCreatingClipsButton className="w-full rounded-full sm:w-auto" />
           </div>
         </div>
       </div>

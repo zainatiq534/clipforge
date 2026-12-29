@@ -114,7 +114,7 @@ export function CustomizableEditorMockup({ className }: CustomizableEditorMockup
     >
       <div
         className={cn(
-          "relative origin-center overflow-hidden rounded-[1.35rem] bg-white sm:rounded-[1.6rem]",
+          "cf-card-popup relative origin-center overflow-hidden rounded-[1.35rem] bg-white sm:rounded-[1.6rem]",
           "border border-[#e8e4f0]",
           "shadow-[0_30px_70px_-20px_rgba(91,80,160,0.35),0_14px_32px_-18px_rgba(15,23,42,0.14)]",
           "[transform-style:preserve-3d]",

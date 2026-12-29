@@ -104,7 +104,7 @@ const viralClips = [
 function ViralClipsPanel() {
   return (
     <div
-      className="flex h-full min-h-0 w-full flex-col rounded-[18px] border border-[#f0ecf9] bg-white p-3 shadow-[0_14px_40px_rgba(76,29,149,0.13),0_2px_8px_rgba(15,23,42,0.04)] sm:rounded-[20px] sm:p-3.5"
+      className="cf-card-popup flex h-full min-h-0 w-full flex-col rounded-[18px] border border-[#f0ecf9] bg-white p-3 shadow-[0_14px_40px_rgba(76,29,149,0.13),0_2px_8px_rgba(15,23,42,0.04)] sm:rounded-[20px] sm:p-3.5"
       aria-hidden
     >
       {/* Header */}
@@ -124,7 +124,7 @@ function ViralClipsPanel() {
       <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-1.5 sm:gap-2">
         {viralClips.map((clip) => (
           <div key={clip.key} className="flex min-h-0 min-w-0 flex-col">
-            <div className="relative min-h-0 flex-1 overflow-hidden rounded-[8px] sm:rounded-[10px]">
+            <div className="cf-media-popup relative min-h-0 flex-1 overflow-hidden rounded-[8px] sm:rounded-[10px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/features/reframe-speaker-vert.jpg?v=hq7"
@@ -202,7 +202,7 @@ function ViralClipsPanel() {
 function LongVideoInputCard() {
   return (
     <div
-      className="flex h-full min-h-0 w-full flex-col rounded-[18px] border border-[#f0ecf9] bg-white p-3 shadow-[0_14px_40px_rgba(76,29,149,0.13),0_2px_8px_rgba(15,23,42,0.04)] sm:rounded-[20px] sm:p-3.5"
+      className="cf-card-popup flex h-full min-h-0 w-full flex-col rounded-[18px] border border-[#f0ecf9] bg-white p-3 shadow-[0_14px_40px_rgba(76,29,149,0.13),0_2px_8px_rgba(15,23,42,0.04)] sm:rounded-[20px] sm:p-3.5"
       aria-hidden
     >
       {/* Header */}

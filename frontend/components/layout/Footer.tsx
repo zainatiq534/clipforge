@@ -24,10 +24,10 @@ const legalLinks = [
 /** Site footer — shared by home and how-it-works (same as home). */
 export function Footer() {
   return (
-    <footer className="relative overflow-hidden border-t border-transparent bg-[#07102a] px-5 pt-14 pb-8 sm:px-8 sm:pt-16 lg:pt-20">
+    <footer className="relative overflow-x-clip border-t border-transparent bg-[#07102a] px-5 pt-14 pb-8 sm:px-8 sm:pt-16 lg:pt-20">
       {/* Attractive purple → blue atmosphere matching CTA */}
       <div
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
         aria-hidden
         style={{
           background: [
@@ -56,20 +56,14 @@ export function Footer() {
             edit, and share in seconds.
           </p>
           <div className="mt-5 flex items-center gap-2.5">
-            <SocialButton label="YouTube" href="#youtube">
-              <YouTubeGlyph />
-            </SocialButton>
             <SocialButton label="TikTok" href="#tiktok">
               <TikTokGlyph />
             </SocialButton>
             <SocialButton label="Instagram" href="#instagram">
               <InstagramGlyph />
             </SocialButton>
-            <SocialButton label="X" href="#x">
-              <XGlyph />
-            </SocialButton>
-            <SocialButton label="LinkedIn" href="#linkedin">
-              <LinkedInGlyph />
+            <SocialButton label="Facebook" href="#facebook">
+              <FacebookGlyph />
             </SocialButton>
           </div>
         </div>
@@ -101,7 +95,7 @@ export function Footer() {
             />
             <button
               type="button"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6] text-white transition-[filter] hover:brightness-110"
+              className="cf-icon-popup inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r from-[#a78bfa] via-[#8b5cf6] to-[#3b82f6] text-white"
               aria-label="Subscribe"
             >
               <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
@@ -137,13 +131,13 @@ function FooterColumn({
       <h3 className="font-sans text-[0.7rem] font-semibold tracking-[0.14em] text-[#9ca3af] uppercase">
         {title}
       </h3>
-      <ul className="mt-4 flex flex-col gap-2.5">
+      <ul className="mt-4 flex flex-col gap-2.5 overflow-visible">
         {links.map((link) => (
-          <li key={link.label}>
+          <li key={link.label} className="overflow-visible">
             <Link
               href={link.href}
               prefetch
-              className="font-sans text-sm text-white/85 transition-colors duration-150 hover:text-white"
+              className="cf-icon-popup inline-block rounded-md px-1.5 py-0.5 font-sans text-sm text-white/85 hover:text-white"
             >
               {link.label}
             </Link>
@@ -167,18 +161,10 @@ function SocialButton({
     <a
       href={href}
       aria-label={label}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.07] text-white transition-colors hover:border-white/30 hover:bg-white/15"
+      className="cf-icon-popup inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.07] text-white hover:border-white/30 hover:bg-white/15"
     >
       {children}
     </a>
-  );
-}
-
-function YouTubeGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
-      <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.5 31.5 0 0 0 0 12a31.5 31.5 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.5 31.5 0 0 0 24 12a31.5 31.5 0 0 0-.5-5.8ZM9.75 15.5v-7l6.5 3.5-6.5 3.5Z" />
-    </svg>
   );
 }
 
@@ -208,18 +194,10 @@ function InstagramGlyph() {
   );
 }
 
-function XGlyph() {
+function FacebookGlyph() {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
-      <path d="M17.5 3h3.1l-6.8 7.8L22 21h-5.9l-4.6-6-5.3 6H3.1l7.3-8.3L2 3h6l4.2 5.5L17.5 3Zm-1.1 16.2h1.7L7.7 4.7H5.9l10.5 14.5Z" />
-    </svg>
-  );
-}
-
-function LinkedInGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
-      <path d="M6.94 8.5H3.56V20h3.38V8.5ZM5.25 7.05a1.96 1.96 0 1 0 0-3.92 1.96 1.96 0 0 0 0 3.92ZM20.44 20h-3.37v-5.6c0-1.33-.02-3.05-1.86-3.05-1.86 0-2.15 1.45-2.15 2.95V20H9.69V8.5h3.24v1.57h.05c.45-.85 1.55-1.75 3.19-1.75 3.41 0 4.04 2.25 4.04 5.17V20Z" />
+      <path d="M14 8.2h2.1V5.1H14c-2.5 0-4.1 1.6-4.1 4.2V11H7.8v3.1h2.1V21h3.2v-6.9h2.4l.5-3.1h-2.9V9.6c0-.8.3-1.4 1.4-1.4Z" />
     </svg>
   );
 }

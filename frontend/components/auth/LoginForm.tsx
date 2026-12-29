@@ -42,7 +42,7 @@ export function LoginForm() {
         const done = await completeGoogleRedirect();
         if (!done) return;
         setGoogleBusy(true);
-        softReplace(router, safeNextPath(done.nextPath));
+        window.location.assign(safeNextPath(done.nextPath));
       } catch (error) {
         setGoogleBusy(false);
         toastError("Google sign-in failed", firebaseAuthErrorMessage(error));
@@ -67,23 +67,29 @@ export function LoginForm() {
     try {
       await loginWithEmail(email.trim(), password);
       toastSuccess("Signed in", "Welcome back.");
-      softReplace(router, nextPath);
+      // Hard navigation so the session cookie is on the next document request
+      // (avoids soft-nav races with AuthGate / middleware).
+      window.location.assign(nextPath);
     } catch (error) {
       const text = firebaseAuthErrorMessage(error);
       toastError("Sign-in failed", text);
       setErrors({ password: text });
-    } finally {
       setPending(false);
     }
   }
 
   async function onGoogleClick() {
-    setGoogleBusy(true);
+    // Open the Google popup in the same click turn (before React re-render).
+    const pending = loginWithGoogle({ nextPath });
     try {
-      const result = await loginWithGoogle({ nextPath });
-      if (result.redirected) return;
+      const result = await pending;
+      if (result.redirected) {
+        setGoogleBusy(true);
+        return;
+      }
+      setGoogleBusy(true);
       toastSuccess("Signed in", "Welcome back.");
-      softReplace(router, nextPath);
+      window.location.assign(nextPath);
     } catch (error) {
       toastError("Google sign-in failed", firebaseAuthErrorMessage(error));
       setGoogleBusy(false);
@@ -98,7 +104,7 @@ export function LoginForm() {
     <>
       <GoogleAuthOverlay
         open={googleBusy}
-        message="Connecting securely with Google…"
+        message="Finishing Google sign-in…"
       />
       <section
         className="w-full rounded-[22px] border border-[#efeaf8] bg-white p-7 shadow-[0_20px_50px_rgba(74,37,128,0.1)] sm:p-8"

@@ -128,7 +128,7 @@ export function ReframeShowcase({ className }: ReframeShowcaseProps) {
       )}
     >
       {/* BEFORE — wide 16:9 muted autoplay video */}
-      <div className="relative overflow-hidden rounded-[18px] bg-white p-2 shadow-[0_0_0_1.5px_rgba(167,139,250,0.65),0_0_28px_rgba(139,92,246,0.35),0_12px_32px_rgba(15,23,42,0.08)] sm:rounded-[20px] sm:p-2.5">
+      <div className="cf-media-popup relative overflow-hidden rounded-[18px] bg-white p-2 shadow-[0_0_0_1.5px_rgba(167,139,250,0.65),0_0_28px_rgba(139,92,246,0.35),0_12px_32px_rgba(15,23,42,0.08)] sm:rounded-[20px] sm:p-2.5">
         <div className="relative overflow-hidden rounded-[12px] bg-[#1e1b4b]">
           <div className="relative aspect-video w-full overflow-hidden">
             <ReframeBeforeVideo />
@@ -211,7 +211,7 @@ export function ReframeShowcase({ className }: ReframeShowcaseProps) {
             <div key={clip.name} className="flex flex-col items-center gap-1.5">
               <div
                 className={cn(
-                  "relative w-full overflow-hidden rounded-[14px] bg-white p-1 sm:rounded-[16px]",
+                  "cf-media-popup relative w-full overflow-hidden rounded-[14px] bg-white p-1 sm:rounded-[16px]",
                   "shadow-[0_0_0_1.5px_rgba(167,139,250,0.7),0_0_24px_rgba(139,92,246,0.45),0_10px_28px_rgba(15,23,42,0.08)]",
                 )}
               >
@@ -249,10 +249,10 @@ export function ReframeShowcase({ className }: ReframeShowcaseProps) {
               </div>
 
               {/* Platform label — matched to reference pill card */}
-              <div className="flex w-full items-center gap-2.5 rounded-[14px] border border-[#e4e0f0] bg-[#faf9fd] px-2.5 py-2 sm:gap-3 sm:rounded-[16px] sm:px-3 sm:py-2.5">
+              <div className="cf-card-popup flex w-full items-center gap-2.5 rounded-[14px] border border-[#e4e0f0] bg-[#faf9fd] px-2.5 py-2 sm:gap-3 sm:rounded-[16px] sm:px-3 sm:py-2.5">
                 <span
                   className={cn(
-                    "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] sm:h-10 sm:w-10 sm:rounded-[11px]",
+                    "cf-icon-popup inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] sm:h-10 sm:w-10 sm:rounded-[11px]",
                     clip.iconWrap,
                   )}
                 >

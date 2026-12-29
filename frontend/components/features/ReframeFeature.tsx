@@ -1,8 +1,8 @@
-import { ArrowRight } from "lucide-react";
 import { CropFrameIcon } from "@/components/icons/CropFrameIcon";
 import { DevicesFrameIcon } from "@/components/icons/DevicesFrameIcon";
 import { FaceTrackIcon } from "@/components/icons/FaceTrackIcon";
 import { ReframeShowcase } from "@/components/features/ReframeShowcase";
+import { StartCreatingClipsButton } from "@/components/marketing/StartCreatingClipsButton";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import type { ComponentType, SVGProps } from "react";
@@ -78,7 +78,10 @@ export function ReframeFeature({ className }: ReframeFeatureProps) {
             {items.map((item) => {
               const ItemIcon = item.icon;
               return (
-                <li key={item.title} className="flex items-start gap-3.5">
+                <li
+                  key={item.title}
+                  className="cf-card-popup flex items-start gap-3.5 rounded-2xl border border-[#ebe6f8] bg-white/90 px-3.5 py-3 shadow-[0_6px_20px_rgba(124,58,237,0.06)]"
+                >
                   <ItemIcon className="h-12 w-12 shrink-0" />
                   <div className="pt-0.5">
                     <p className="font-sans text-[0.95rem] font-bold leading-snug tracking-[-0.01em] text-[#0a0a1a] sm:text-base">
@@ -95,8 +98,8 @@ export function ReframeFeature({ className }: ReframeFeatureProps) {
 
           {/* CTA — same button as before */}
           <div className="mt-8">
-            <a
-              href="#start"
+            <StartCreatingClipsButton
+              variant="link"
               className="inline-flex h-[42px] w-[265px] max-w-full items-center justify-center gap-2 rounded-[14px] px-7 font-sans text-[14px] font-semibold tracking-[-0.005em] text-white transition-[filter] hover:brightness-105"
               style={{
                 backgroundImage:
@@ -104,10 +107,7 @@ export function ReframeFeature({ className }: ReframeFeatureProps) {
                 boxShadow:
                   "inset 0 1px 0 rgba(255,255,255,0.35), inset 1px 0 0 rgba(255,255,255,0.12), 0 0 0 1.5px rgba(228, 212, 255, 0.95), 0 0 30px 10px rgba(205, 180, 255, 0.55), 0 6px 18px rgba(110, 20, 251, 0.14)",
               }}
-            >
-              Start Creating Clips
-              <Icon icon={ArrowRight} size="md" strokeWidth={2.25} className="text-white" />
-            </a>
+            />
           </div>
         </div>
 
